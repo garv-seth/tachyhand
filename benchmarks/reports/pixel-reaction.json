@@ -1,0 +1,14 @@
+{
+  "rounds": 20,
+  "hits": 20,
+  "misses": 0,
+  "false_presses": 0,
+  "stale": 0,
+  "refused": 0,
+  "refusal_samples": [],
+  "notes": [],
+  "reaction_p50_ms": 38.66,
+  "reaction_p95_ms": 54.74,
+  "ocr_p50_ms": 27.58,
+  "frame_to_ocr_p50_ms": 27.66
+}

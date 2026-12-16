@@ -1,0 +1,52 @@
+[project]
+name = "tachyhand"
+version = "0.2.0"
+description = "Talk to your Mac and watch it act: local, voice-first, low-latency computer use for macOS"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+license = { text = "Apache-2.0" }
+authors = [{ name = "Garv Seth" }]
+keywords = ["computer-use", "macos", "accessibility", "voice", "agent", "llm", "local-ai", "automation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: MacOS X",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Desktop Environment",
+]
+
+[project.urls]
+Homepage = "https://github.com/garv-seth/tachyhand"
+Benchmarks = "https://github.com/garv-seth/tachyhand/blob/main/BENCHMARKS.md"
+Issues = "https://github.com/garv-seth/tachyhand/issues"
+
+[project.scripts]
+tachyhand = "tachyhand.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tachyhand"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"native/macos/Sources" = "tachyhand/_native/Sources"
+"native/macos/Package.swift" = "tachyhand/_native/Package.swift"
+"native/macos/install-host.sh" = "tachyhand/_native/install-host.sh"
+"native/macos/install-reactionlab.sh" = "tachyhand/_native/install-reactionlab.sh"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["native/macos/.build", "traces", ".venv", "dist"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: needs macOS Accessibility permission and a real desktop (opt-in: -m live)"]
+addopts = "-m 'not live'"

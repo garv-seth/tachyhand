@@ -1,0 +1,12 @@
+{
+  "lane": "model",
+  "model": "qwen3-4b",
+  "pipelined": false,
+  "cache": false,
+  "presses": 100,
+  "verified_by_counter": 100,
+  "app_logged_taps": 100,
+  "elapsed_ms": 14226.5,
+  "verified_clicks_per_min": 421.7,
+  "app_clicks_per_min": 422.7
+}

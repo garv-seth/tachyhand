@@ -1,0 +1,9 @@
+{
+  "trials": 30,
+  "correct": 30,
+  "wrong_clicks": 0,
+  "delete_blocked": 3,
+  "done_p50_ms": 379.3,
+  "done_max_ms": 1077.6,
+  "failures": []
+}

@@ -1,0 +1,52 @@
+[
+ {
+  "heard": "Calculator. Compute 12 times 9.",
+  "commit_ms": 277.6,
+  "ack_ms": 278.2,
+  "first_action_ms": 306.3,
+  "done_ms": 415.7,
+  "status": "done",
+  "summary": "108",
+  "detail": ""
+ },
+ {
+  "heard": "Open text edit and write a haiku about the moon.",
+  "commit_ms": 272.8,
+  "ack_ms": 273.3,
+  "first_action_ms": 801.3,
+  "done_ms": 1488.3,
+  "status": "done",
+  "summary": "Done.",
+  "detail": ""
+ },
+ {
+  "heard": "In calculator. Clear it. Then flip the sign of five.",
+  "commit_ms": 280.7,
+  "ack_ms": 281.0,
+  "first_action_ms": 587.7,
+  "done_ms": 1177.5,
+  "status": "done",
+  "summary": "negative 5",
+  "detail": ""
+ },
+ {
+  "heard": "In calculator. Divide 100 by 8.",
+  "commit_ms": 276.9,
+  "ack_ms": 277.4,
+  "first_action_ms": 293.1,
+  "done_ms": 412.9,
+  "status": "done",
+  "summary": "twelve point five",
+  "detail": ""
+ },
+ {
+  "heard": "Open text edit and write a haiku about the moon.",
+  "commit_ms": 271.1,
+  "ack_ms": 271.5,
+  "first_action_ms": 594.8,
+  "done_ms": 1195.5,
+  "status": "done",
+  "summary": "Done.",
+  "detail": ""
+ }
+]

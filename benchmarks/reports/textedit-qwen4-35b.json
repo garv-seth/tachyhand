@@ -1,0 +1,13 @@
+{
+  "model": "qwen4-35b-a3b",
+  "doc_ready_ms": 281.6,
+  "first_token_ms": 281.7,
+  "first_visible_text_ms": 298.2,
+  "generation_done_ms": 4850.8,
+  "verified_complete_ms": 4874.2,
+  "verified": true,
+  "writes": 35,
+  "chars": 840,
+  "stream_chunks": 292,
+  "notes": []
+}

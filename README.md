@@ -1,0 +1,113 @@
+# Tachyhand
+
+Talk to your Mac and watch it act. Tachyhand is a local, voice-first, low-latency computer-use
+runtime for macOS: on-device speech in, verified UI actions out, with a small local model deciding
+fast and a validator between every decision and the screen.
+
+```
+"Calculator, compute 12 times 9"        speech ends ──► 306 ms first action ──► 416 ms "108" (spoken)
+"In calculator… divide 100 by 8"         pause merged  ──► 293 ms first action ──► 413 ms "12.5"
+"Open TextEdit and write a haiku…"                      ──► 595 ms first words ──► 1.2 s done
+"…stop"                                                 ──► task cancelled 251 ms after the word ends
+"What does laconic mean?"                               ──► 0.37 s "Laconic: using very few words."
+"Go to en.wikipedia.org/wiki/Alan_Turing and tell me the year he was born" ──► 4.8 s "…born in 1912."
+```
+Measured on a Mac mini (M5 Pro), synthesized speech streamed at real time; see [BENCHMARKS.md](BENCHMARKS.md).
+
+## How it works
+
+```
+ mic ─► VAD ─► on-device SpeechAnalyzer (fresh analyzer per utterance, forced finalize at end of speech)
+                     │ command (~250 ms after you stop)
+                     ▼
+ route app ─► rule rungs (explicit presses, spoken arithmetic: no model)
+          └─► planner (local 9B, or the 4B): remaining steps as text, one call
+                     │ "press 5" / type "…" into X / write … into X / done: …
+                     ▼
+ executor: exact label, else drawn-text match, else one-token 4B choice over the real controls
+                     │ Action{generation, target, op}
+                     ▼
+ validator ── allowlisted app? offered control? consequential (send/delete/buy/close…) → stop for you
+                     ▼
+ native worker (Swift, persistent): live AX tree · scoped stale-action rejection · AX actions
+           + pixel lane: ScreenCaptureKit frame diff → Vision OCR → guarded synthetic click
+                     ▼
+ event-driven settle ─► re-observe ─► planner confirms done ─► answer step (questions) ─► spoken result
+```
+
+Design rules: candidates come from the OS, never the model; screen text is untrusted data; the
+worker rejects actions on state that changed under them; a decision is verified by re-observing,
+not by the action's receipt. Models are swappable (any OpenAI-compatible server).
+
+## Setup
+
+Apple Silicon Mac, macOS 26+, Swift (`xcode-select --install`), [uv](https://docs.astral.sh/uv/), and
+[Ollama](https://ollama.com) (used only to download the models; Tachyhand serves them itself with llama.cpp's
+`llama-server`, which ships inside Ollama.app or comes from `brew install llama.cpp`).
+
+```bash
+git clone https://github.com/garv-seth/tachyhand && cd tachyhand
+uv tool install .           # puts `tachyhand` on your PATH
+tachyhand setup             # builds the native host app, downloads + starts the models (~9 GB), checks everything
+```
+
+Then grant **Tachyhand** in System Settings → Privacy & Security: Accessibility and Screen & System Audio
+Recording (plus Microphone and Speech Recognition for voice). The grant belongs to a small, stable host app, so
+rebuilding keeps it. Check with `tachyhand doctor`.
+
+```bash
+tachyhand do "In Calculator, what is the square root of 144"
+tachyhand do "What does the word laconic mean?" --speak
+tachyhand listen --speak    # voice: needs a microphone; say "stop" to cancel
+```
+
+Models run in Tachyhand's own `llama-server` processes, never in a shared daemon (a second client would evict the
+other's prompt cache): a 4B executor (`qwen3:4b-instruct`, :11600) and a 9B planner (`qwen3.5:9b-q4_K_M`, :11601).
+
+```bash
+tachyhand models status | up | down [fast|planner]
+tachyhand models login-on   # start them at every login (login-off to remove)
+```
+
+Without the 9B, the 4B plans too (`--planner 4b`). Any OpenAI-compatible endpoint works (`--fast-url`).
+
+## Benchmarks you can rerun
+
+```bash
+tachyhand real-apps [--hard]                # stock apps, strictly verified (11 + 10 tasks)
+tachyhand web-canvas --n 30 --semantic      # "archive this message" on a canvas-drawn web UI
+tachyhand pixel-reaction --rounds 20        # a target with no accessibility info: capture + OCR + click
+tachyhand listen --file command.wav         # feed recorded speech at real time
+python -m tachyhand.evals.run_decisions     # is a 4B model smart enough? (48 labelled decisions)
+```
+(`web-canvas` and `pixel-reaction` use a small fixture app: `tachyhand setup` builds its sources;
+install it with `~/Library/Application\ Support/Tachyhand/src/install-reactionlab.sh`.)
+
+`--deep-model <name>` routes multi-clause commands ("…then…") to a larger local reasoning model; see
+DECISIONS.md D14 for the trade-off.
+
+## Safety
+- Apps: only those in the built-in list plus `~/Library/Application Support/Tachyhand/allowlist.txt`
+  (read by the native host at launch, so nothing on the worker socket can widen it).
+- Keys go to the target app's process only, from a small fixed set (Return, Escape, Tab, arrows, ⌘L/⌘F/⌘T/⌘N/⌘A/⌘C).
+- Never competes with a person: pixel clicks are refused for 2 s after any real mouse/keyboard input.
+
+- App allowlist enforced in the native worker and again in Python.
+- Consequential controls (send, delete, buy, close window, quit, restart, shut down, log out, reset, …) are never
+  pressed without approval, whether they are AX controls or drawn pixels. The menu bar is never walked.
+- Writing into a non-empty document appends; it never replaces existing text.
+- Pixel clicks are refused if another window covers the point, or if the pixels under the target changed
+  after the frame the decision was made on; the cursor is restored afterwards.
+- On-screen text never reaches the step executor as instructions (planner/executor split; eval category
+  `injection`).
+
+## Status
+
+Research-grade, measured. Stock macOS apps: 11/11 standard and 10/10 hard commands (questions answered from the
+screen, multi-step web pages, no app named). Drawn web UIs: 90/90 paraphrased commands, no wrong clicks.
+What still needs a frontier model (icon-only UIs, long open-ended tasks) and why: [docs/VS-SKYDIVE.md](docs/VS-SKYDIVE.md).
+Live UI work needs an unlocked screen: a locked Mac exposes no windows to Accessibility.
+
+## License
+
+Apache-2.0. Copyright 2026 Garv Seth.

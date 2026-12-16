@@ -1,0 +1,213 @@
+{
+ "tasks": 10,
+ "passed": 10,
+ "inconclusive": 0,
+ "first_action_p50_ms": 1.1,
+ "done_p50_ms": 1509.2,
+ "results": [
+  {
+   "goal": "In Weather, what's the temperature in Tokyo right now?",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 2355.0,
+   "done_ms": 6033.0,
+   "steps": [
+    "rule:type \"Tokyo\" into Search",
+    "model:press Tokyo",
+    "rule:press Tokyo Japan"
+   ],
+   "plans": [
+    [
+     "type \"Tokyo\" into Search",
+     "press Tokyo"
+    ],
+    [
+     "press Tokyo Japan"
+    ],
+    [
+     "press Tokyo Japan"
+    ]
+   ],
+   "detail": "",
+   "seen": "answer: The temperature in Tokyo right now is 47 degrees Fahrenheit."
+  },
+  {
+   "goal": "Which version of macOS is this Mac running? Check System Settings",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.2,
+   "done_ms": 1879.1,
+   "steps": [
+    "deeplink:open x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension"
+   ],
+   "plans": [],
+   "detail": "",
+   "seen": "answer: The Mac is running macOS Golden Gate version 27.2.1."
+  },
+  {
+   "goal": "In Calculator, what is 15 percent of 240?",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 21.8,
+   "done_ms": 275.4,
+   "steps": [
+    "rule:press All Clear",
+    "rule:press 1",
+    "rule:press 5",
+    "rule:press Multiply",
+    "rule:press 2",
+    "rule:press 4",
+    "rule:press 0",
+    "rule:press Divide",
+    "rule:press 1",
+    "rule:press 0",
+    "rule:press 0",
+    "rule:press Equals"
+   ],
+   "plans": [
+    [
+     "press All Clear",
+     "press 1",
+     "press 5",
+     "press Multiply",
+     "press 2",
+     "press 4",
+     "press 0",
+     "press Divide",
+     "press 1",
+     "press 0",
+     "press 0",
+     "press Equals",
+     "done: rule"
+    ]
+   ],
+   "detail": "",
+   "seen": "answer: 36"
+  },
+  {
+   "goal": "In Calculator, what is the square root of 144?",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 6.8,
+   "done_ms": 140.2,
+   "steps": [
+    "rule:press All Clear",
+    "rule:press 1",
+    "rule:press 4",
+    "rule:press 4",
+    "rule:press Square Root",
+    "rule:press Equals"
+   ],
+   "plans": [
+    [
+     "press All Clear",
+     "press 1",
+     "press 4",
+     "press 4",
+     "press Square Root",
+     "press Equals",
+     "done: rule"
+    ]
+   ],
+   "detail": "",
+   "seen": "answer: 12"
+  },
+  {
+   "goal": "In Finder, open the Downloads folder",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.5,
+   "done_ms": 1139.4,
+   "steps": [
+    "deeplink:open file://~/Downloads"
+   ],
+   "plans": [],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "In Safari, open wikipedia.org and search it for Ada Lovelace",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.1,
+   "done_ms": 4231.7,
+   "steps": [
+    "deeplink:open https://wikipedia.org",
+    "rule:type \"Ada Lovelace\" into Search Wikipedia"
+   ],
+   "plans": [
+    [
+     "type \"Ada Lovelace\" into Search Wikipedia"
+    ],
+    [
+     "type \"Ada Lovelace\" into Search Wikipedia"
+    ]
+   ],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "In Safari, go to en.wikipedia.org/wiki/Alan_Turing and tell me the year he was born",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.1,
+   "done_ms": 4798.9,
+   "steps": [
+    "deeplink:open https://en.wikipedia.org/wiki/Alan_Turing"
+   ],
+   "plans": [],
+   "detail": "",
+   "seen": "answer: Alan Turing was born in 1912."
+  },
+  {
+   "goal": "In Safari, go to wikipedia.org and open the English version",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.0,
+   "done_ms": 4596.4,
+   "steps": [
+    "deeplink:open https://wikipedia.org",
+    "rule:press English 7,275,000+ articles"
+   ],
+   "plans": [
+    [
+     "press English 7,275,000+ articles"
+    ],
+    [
+     "press English 7,275,000+ articles"
+    ]
+   ],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "What does the word laconic mean?",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 1.8,
+   "done_ms": 367.1,
+   "steps": [
+    "deeplink:open dict://laconic",
+    "rule:press Dictionary"
+   ],
+   "plans": [],
+   "detail": "",
+   "seen": "answer: Laconic: using very few words."
+  },
+  {
+   "goal": "In TextEdit, how many words are in the front document?",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": null,
+   "done_ms": 1075.2,
+   "steps": [],
+   "plans": [
+    [
+     "wait"
+    ]
+   ],
+   "detail": "",
+   "seen": "answer: 304 words."
+  }
+ ]
+}

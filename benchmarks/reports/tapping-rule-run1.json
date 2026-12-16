@@ -1,0 +1,12 @@
+{
+  "lane": "rule",
+  "model": null,
+  "pipelined": false,
+  "cache": false,
+  "presses": 100,
+  "verified_by_counter": 100,
+  "app_logged_taps": 100,
+  "elapsed_ms": 10741.1,
+  "verified_clicks_per_min": 558.6,
+  "app_clicks_per_min": 558.7
+}

@@ -1,0 +1,42 @@
+# Why Skydive could and Tachyhand couldn't (and what changed)
+
+Skydive (OpenAI, 2026-12-14) runs one frontier vision model over a live video of the screen. It sees everything a
+person sees, knows how most apps work, and turns a question into an answer as a matter of course. Tachyhand stands
+in for that one model with small local models (a 4B executor, a 9B planner) and a lot of structure: the
+accessibility tree, OCR of changed regions, rules, and deep links. That works where the structure is complete, and
+every hole in the structure shows up as a failure that the big model would never have had.
+
+We measured the holes with a hard tier of ten stock-app tasks (`tachyhand real-apps --hard`). v0.1 passed **1/10**.
+
+| What failed | Example | Kind of gap | Fix (v0.2) |
+|---|---|---|---|
+| A shortcut answered half the command | "go to … and tell me the year he was born" opened the page and said "done" | ours | a deep link is step one when the command goes on; the rest is planned or read |
+| No answering step | Weather/Settings questions ended with a field's text | ours (missing piece) | answer step: question-ranked screen text → 9B, told the text is untrusted and to say when the answer isn't shown |
+| Web pages flood the chooser | Wikipedia: 300+ links; the one-token chooser overflowed | design | shortlist by similarity to the step; planner sees every field plus the closest controls |
+| Text set via accessibility ignored by web pages | Wikipedia searched for nothing | perception/actuation | read the field back; if it didn't stick, focus and type real keystrokes (`type_text`) |
+| No app named → last app | "What does laconic mean?" went to Safari | ours | intent routing (meaning → Dictionary, temperature → Weather, …) |
+| App know-how | √ needs the Scientific keypad (⌘2); macOS version lives in General › About | knowledge | per-app notes, a unary-function rule, About deep link |
+| Sidebar rows aren't buttons | Finder "open Downloads" | perception | folder deep links |
+| Counting | "how many words" | reasoning | computed from the document, not estimated |
+| Planner judged a page done before it loaded | "open the English version" | timing + judgment | wait for a real page title; planner rule: an asked-for control that is listed gets pressed |
+
+v0.2 passes **10/10** on that tier and **11/11** on the standard tier, with drawn-UI accuracy unchanged (90/90
+paraphrased, 0 wrong clicks).
+
+Two safety findings came out of the same work:
+- Under a stale window stack, a whole-sentence guess by the 4B clicked **Forward** for "throw this in the trash".
+  Now that last-resort path needs two models to agree, unless the pick is a consequential control (which is held
+  for the user anyway); other model choices need ≥50% confidence.
+- Notification Center keeps a display-sized overlay window; the occlusion guard now treats it as covering only
+  the top-right banner area.
+
+## What still separates them
+
+- **General vision.** Icon-only buttons, images, charts, canvas apps without text: Skydive sees them; Tachyhand
+  sees only accessibility labels and OCR'd text. The 9B we run is multimodal; wiring its vision in is the next step.
+- **Open-ended, long tasks.** Multi-app workflows with judgment calls ("file last month's receipts") need a
+  frontier planner. Tachyhand can use one (`--deep`), but locally it is strongest on short commands.
+- **Coverage.** Every app quirk we fixed is one a frontier model already knew. The structure has to grow app by app.
+
+Where Tachyhand is ahead: everything runs on the Mac (no screen, audio or transcript leaves it), no hourly caps,
+and on structured UIs it acts in tens to hundreds of milliseconds, with every action validated and verified.

@@ -1,0 +1,219 @@
+{
+ "tasks": 11,
+ "passed": 11,
+ "inconclusive": 0,
+ "first_action_p50_ms": 418.9,
+ "done_p50_ms": 1167.4,
+ "results": [
+  {
+   "goal": "In Dictionary, look up serendipity",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.0,
+   "done_ms": 1123.6,
+   "steps": [
+    "deeplink:open dict://serendipity"
+   ],
+   "plans": [],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "Look up the word ephemeral in the dictionary",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.1,
+   "done_ms": 1141.8,
+   "steps": [
+    "deeplink:open dict://ephemeral"
+   ],
+   "plans": [],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "In Dictionary, show the thesaurus entry for happy",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 578.2,
+   "done_ms": 2131.0,
+   "steps": [
+    "rule:type \"happy\" into Search",
+    "rule:press Thesaurus",
+    "rule:press Thesaurus"
+   ],
+   "plans": [
+    [
+     "type \"happy\" into Search",
+     "press Thesaurus"
+    ],
+    [
+     "press Thesaurus"
+    ],
+    [
+     "press Thesaurus"
+    ]
+   ],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "In Clock, open the stopwatch",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 424.7,
+   "done_ms": 898.3,
+   "steps": [
+    "rule:press Stopwatch"
+   ],
+   "plans": [
+    [
+     "press Stopwatch"
+    ],
+    [
+     "press Stopwatch"
+    ]
+   ],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "Show my timers in Clock",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 440.2,
+   "done_ms": 1066.6,
+   "steps": [
+    "rule:press Timers"
+   ],
+   "plans": [
+    [
+     "press Timers"
+    ],
+    [
+     "press Timers"
+    ]
+   ],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "In Clock, start the stopwatch",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 413.0,
+   "done_ms": 1581.1,
+   "steps": [
+    "rule:press Stopwatch",
+    "rule:press Stopwatch",
+    "rule:press Start"
+   ],
+   "plans": [
+    [
+     "press Stopwatch"
+    ],
+    [
+     "press Stopwatch",
+     "press Start"
+    ],
+    [
+     "press Stopwatch",
+     "press Start"
+    ]
+   ],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "In Weather, show the weather in Reykjavik",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 2331.0,
+   "done_ms": 5849.4,
+   "steps": [
+    "rule:type \"Reykjavik\" into Search",
+    "rule:press Reykjav\u00edk Iceland"
+   ],
+   "plans": [
+    [
+     "type \"Reykjavik\" into Search",
+     "press Reykjavik"
+    ],
+    [
+     "press Reykjav\u00edk Iceland"
+    ],
+    [
+     "press Reykjav\u00edk Iceland"
+    ]
+   ],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "In System Settings, open the Displays pane",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.1,
+   "done_ms": 1175.2,
+   "steps": [
+    "deeplink:open x-apple.systempreferences:com.apple.Displays-Settings.extension"
+   ],
+   "plans": [],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "Open the Sound settings",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.4,
+   "done_ms": 1167.4,
+   "steps": [
+    "deeplink:open x-apple.systempreferences:com.apple.Sound-Settings.extension"
+   ],
+   "plans": [],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "In Safari, go to wikipedia.org",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 0.1,
+   "done_ms": 164.2,
+   "steps": [
+    "deeplink:open https://wikipedia.org"
+   ],
+   "plans": [],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  },
+  {
+   "goal": "In Safari, search the web for Alan Turing",
+   "ok": true,
+   "status": "done",
+   "first_action_ms": 1751.0,
+   "done_ms": 8208.9,
+   "steps": [
+    "rule:key cmd+t",
+    "rule:type \"Alan Turing\" into smart search field"
+   ],
+   "plans": [
+    [
+     "key cmd+t",
+     "type \"Alan Turing\" into smart search field",
+     "press Enter"
+    ],
+    [
+     "type \"Alan Turing\" into smart search field",
+     "press Enter"
+    ],
+    [
+     "done: Search results for Alan Turing are displayed"
+    ]
+   ],
+   "detail": "",
+   "seen": "(screen text omitted)"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+[
+ {
+  "heard": "In reaction Lab. Press start. Then press hit as soon as it appears.",
+  "commit_ms": 273.9,
+  "ack_ms": 274.4,
+  "first_action_ms": 298.9,
+  "done_ms": 993.8,
+  "status": "done",
+  "summary": "Status: round 1 GO",
+  "detail": ""
+ }
+]
