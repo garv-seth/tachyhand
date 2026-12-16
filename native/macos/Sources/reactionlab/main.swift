@@ -63,6 +63,69 @@ layout();
 </script></body></html>
 """
 
+/// Shapes mode (-mode shapes): a free-form canvas (like a map or a drawing) with shapes drawn as pixels only.
+/// Nothing is exposed to accessibility, so there is no control to box: the agent has to point.
+final class Shapes: NSView {
+    struct Shape { let label: String; let kind: String; let color: NSColor; var rect: NSRect }
+    static let palette: [(String, String, NSColor)] = [
+        ("red circle", "circle", .systemRed), ("blue square", "square", .systemBlue),
+        ("green triangle", "triangle", .systemGreen), ("yellow star", "star", .systemYellow),
+        ("purple diamond", "diamond", .systemPurple), ("orange circle", "circle", .systemOrange),
+        ("black square", "square", .black), ("pink triangle", "triangle", .systemPink)]
+    var shapes: [Shape] = []
+    var rng = SystemRandomNumberGenerator()
+    var onClick: ((String, NSPoint) -> Void)?
+    override var isFlipped: Bool { true }
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityChildren() -> [Any]? { [] }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    func shuffle() {
+        shapes = []
+        for (label, kind, color) in Self.palette {
+            for _ in 0..<200 {
+                let s = CGFloat.random(in: 40...64, using: &rng)
+                let r = NSRect(x: .random(in: 12...(bounds.width - s - 12), using: &rng),
+                               y: .random(in: 12...(bounds.height - s - 12), using: &rng), width: s, height: s)
+                if !shapes.contains(where: { $0.rect.insetBy(dx: -14, dy: -14).intersects(r) }) {
+                    shapes.append(Shape(label: label, kind: kind, color: color, rect: r)); break
+                }
+            }
+        }
+        needsDisplay = true
+    }
+    func path(_ s: Shape) -> NSBezierPath {
+        let r = s.rect
+        switch s.kind {
+        case "circle": return NSBezierPath(ovalIn: r)
+        case "square": return NSBezierPath(rect: r)
+        case "triangle":
+            let p = NSBezierPath(); p.move(to: NSPoint(x: r.midX, y: r.minY)); p.line(to: NSPoint(x: r.maxX, y: r.maxY))
+            p.line(to: NSPoint(x: r.minX, y: r.maxY)); p.close(); return p
+        case "diamond":
+            let p = NSBezierPath(); p.move(to: NSPoint(x: r.midX, y: r.minY)); p.line(to: NSPoint(x: r.maxX, y: r.midY))
+            p.line(to: NSPoint(x: r.midX, y: r.maxY)); p.line(to: NSPoint(x: r.minX, y: r.midY)); p.close(); return p
+        default:   // star
+            let p = NSBezierPath()
+            for i in 0..<10 {
+                let a = Double(i) * .pi / 5 - .pi / 2, rad = (i % 2 == 0 ? 1.0 : 0.42) * r.width / 2
+                let pt = NSPoint(x: r.midX + rad * cos(a), y: r.midY + rad * sin(a))
+                if i == 0 { p.move(to: pt) } else { p.line(to: pt) }
+            }
+            p.close(); return p
+        }
+    }
+    override func draw(_ dirty: NSRect) {
+        NSColor(calibratedRed: 0.93, green: 0.95, blue: 0.9, alpha: 1).setFill(); bounds.fill()
+        for s in shapes { s.color.setFill(); path(s).fill() }
+    }
+    override func mouseDown(with e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil)
+        let hit = shapes.first(where: { path($0).contains(p) || $0.rect.insetBy(dx: 4, dy: 4).contains(p) })
+        onClick?(hit?.label ?? "miss", p)
+        shuffle()
+    }
+}
+
 /// Icons mode (-mode icons): a toolbar of image-only buttons with no accessibility labels, the case only vision
 /// can read. Every press is logged as `icon_click` with the symbol name, then the buttons are reshuffled.
 let iconSymbols = ["gearshape", "star", "bell", "trash", "heart", "magnifyingglass", "plus", "pencil", "house",
@@ -131,6 +194,23 @@ final class Lab: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             window.contentView!.addSubview(web)
             web.loadHTMLString(webPage, baseURL: nil)
             write(["event": "web_ready", "t_ns": nowNs()])
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        if UserDefaults.standard.string(forKey: "mode") == "shapes" {
+            window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 640, height: 420),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.title = "ReactionLab Shapes"
+            window.isRestorable = false
+            let v = Shapes(frame: window.contentView!.bounds)
+            v.autoresizingMask = [.width, .height]
+            v.onClick = { [weak self] label, p in
+                self?.write(["event": "shape_click", "label": label, "x": p.x, "y": p.y, "t_ns": nowNs()])
+            }
+            window.contentView!.addSubview(v)
+            v.shuffle()
+            write(["event": "shapes_ready", "t_ns": nowNs()])
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return

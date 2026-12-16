@@ -326,6 +326,37 @@ async def cmd_icons(args) -> int:
     return 0
 
 
+async def cmd_shapes(args) -> int:
+    from .tasks.shapes import run_shapes
+    purl, pm = planner_for(args.planner, FAST, "qwen3-4b")
+    out = (await run_shapes(n=args.n, seed=args.seed, planner_url=purl, planner_model=pm)).summary()
+    print(json.dumps(out, indent=1)[:3000])
+    if args.out:
+        Path(args.out).write_text(json.dumps(out, indent=2))
+    return 0
+
+
+async def cmd_record(args) -> int:
+    """Record the screen while a command runs (or for --seconds), for demos and audits."""
+    async with WorkerDriver(backend="ax") as d:
+        await d.record_start(args.name, fps=args.fps)
+        await asyncio.sleep(0.8)
+        try:
+            if args.command:
+                ag = _agent(d, args)
+                for c in args.command:
+                    r = await ag.run(c)
+                    print(f"{c!r}: {r.status} {r.summary or r.detail or ''}"[:300])
+                    await asyncio.sleep(args.pause)
+            else:
+                await asyncio.sleep(args.seconds)
+        finally:
+            await d.record_stop()
+            await asyncio.sleep(1.5)
+    print(f"~/Library/Application Support/Tachyhand/recordings/{args.name}.mov")
+    return 0
+
+
 async def cmd_web_canvas(args) -> int:
     from .tasks.web_canvas import run_web_canvas
     purl, pm = planner_for(args.planner, FAST, "qwen3-4b")
@@ -416,10 +447,19 @@ def main(argv=None) -> int:
     ra.add_argument("--planner", choices=["auto", "4b", "9b"], default="auto")
     ra.add_argument("--keep-screen-text", action="store_true", help="keep raw screen text in --out (debugging)")
     ra.add_argument("--hard", action="store_true", help="harder tier: answers, multi-step, in-page web, no app named")
-    for name in ("do", "listen"):
-        sp = sub.add_parser(name)
+    sh = sub.add_parser("shapes", help="agent clicks shapes on a free-form canvas with no controls (pointing rung)")
+    sh.add_argument("--n", type=int, default=24); sh.add_argument("--seed", type=int, default=7)
+    sh.add_argument("--planner", choices=["auto", "4b", "9b"], default="auto"); sh.add_argument("--out", default="")
+    for name in ("do", "listen", "record"):
+        sp = sub.add_parser(name, help="record the screen while commands run" if name == "record" else None)
         if name == "do":
             sp.add_argument("goal")
+        elif name == "record":
+            sp.add_argument("name", help="file name (letters, digits, - or _), saved under Tachyhand/recordings")
+            sp.add_argument("command", nargs="*", help="commands to run while recording")
+            sp.add_argument("--seconds", type=float, default=10, help="length when no command is given")
+            sp.add_argument("--pause", type=float, default=1.5, help="seconds between commands")
+            sp.add_argument("--fps", type=int, default=30)
         else:
             sp.add_argument("--file", action="append", help="feed a recorded command at real time instead of the mic")
             sp.add_argument("--turns", type=int, default=1000); sp.add_argument("--hang-ms", type=float, default=200)
@@ -437,7 +477,7 @@ def main(argv=None) -> int:
           "reaction": cmd_reaction, "tapping": cmd_tapping, "textedit": cmd_textedit,
           "do": cmd_do, "listen": cmd_listen,
           "pixel-reaction": cmd_pixel_reaction,
-          "web-canvas": cmd_web_canvas, "icons": cmd_icons,
+          "web-canvas": cmd_web_canvas, "icons": cmd_icons, "shapes": cmd_shapes, "record": cmd_record,
           "real-apps": cmd_real_apps, "models": cmd_models, "setup": cmd_setup}[args.cmd]
     try:
         return asyncio.run(fn(args))

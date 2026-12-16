@@ -231,6 +231,18 @@ class WorkerDriver:
         finally:
             self.unlisten(q)
 
+    async def point_click(self, bundle_id: str, x: float, y: float, window: dict, min_user_idle_s: float = 2.0) -> dict:
+        """Guarded click at a screen point inside the app's window as it was when `window` was captured."""
+        return await self.call("point_click", bundle_id=bundle_id, x=x, y=y, window=window,
+                               min_user_idle_s=min_user_idle_s)
+
+    async def record_start(self, name: str, fps: int = 30, max_width: int = 1920) -> dict:
+        """Record the main display to ~/Library/Application Support/Tachyhand/recordings/<name>.mov."""
+        return await self.call("record_start", name=name, fps=fps, max_width=max_width)
+
+    async def record_stop(self) -> dict:
+        return await self.call("record_stop")
+
     async def simulate_external_change(self) -> None:
         await self.call("simulate_external_change")
 

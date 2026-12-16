@@ -349,3 +349,34 @@ def test_vision_helpers():
                        {"id": "a", "op": "press", "role": "AXButton", "name": None}]})
     assert [c.id for c, _, _ in vision.marks_for(o2, "compose something new")] == ["a"]
     assert [c.id for c, _, _ in vision.marks_for(o2, "close this window")] == ["x", "a"]
+
+
+def test_chain_split_and_carry():
+    from tachyhand import chain
+    from tachyhand.agent import APPS, INTENTS
+    p = chain.split("In Calculator compute 12 times 9, then write the result in TextEdit", APPS, INTENTS)
+    assert [a for _, a in p] == ["com.apple.calculator", "com.apple.TextEdit"]
+    assert chain.carry(p[1][0], "108") == 'write "108" in TextEdit'
+    assert chain.split("What does laconic mean? Then write it in TextEdit", APPS, INTENTS)[0][1] == "com.apple.Dictionary"
+    # one app, or a clause with no app: not a chain
+    assert chain.split("In Calculator, clear it, then flip the sign of five", APPS, INTENTS) == []
+    assert chain.split("Open Safari and go to apple.com", APPS, INTENTS) == []
+    assert chain.carry("save a note", "42") == 'save a note: "42"'
+
+
+def test_pointing_helpers():
+    from tachyhand import vision
+    from tachyhand.types import Observation
+    assert vision.parse_point('{"point_2d": [512, 300], "label": "yellow star"}') == (512.0, 300.0, "yellow star")
+    assert vision.parse_point('```json\n{"point_2d":[10,20]}\n```') == (10.0, 20.0, "")
+    assert vision.parse_point('{"point_2d": null, "label": "none"}') is None
+    assert vision.parse_point("") is None
+    snap = {"window": {"x": 100, "y": 200, "w": 640, "h": 420}, "width": 1000, "height": 656}
+    assert vision.to_screen(500, 500, snap, "rel1000") == (420.0, 410.0)
+    assert vision.to_screen(1000, 656, snap, "pixels") == (740.0, 620.0)
+    assert vision.to_screen(1200, 10, snap, "rel1000") is None
+    canvas = Observation.from_json({"app": "x", "pid": 1, "t_ns": 0, "generation": 1, "nodes": [
+        {"id": "w", "role": "AXWindow", "frame": [0, 0, 640, 420]},
+        {"id": "x", "role": "AXButton", "subrole": "AXCloseButton", "frame": [8, 4, 14, 14]}],
+        "candidates": [{"id": "x", "op": "press", "role": "AXButton", "name": "close button"}]})
+    assert vision.is_canvas(canvas)

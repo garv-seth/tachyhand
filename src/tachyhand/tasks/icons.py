@@ -68,6 +68,7 @@ async def run_icons(n: int = 24, seed: int = 7, semantic: bool = False,
     async with WorkerDriver(backend="ax") as d:
         ag = Agent(d, Decider(fast_url, fast_model, "llama"), planner_url or fast_url, planner_model or fast_model,
                    writer_url=fast_url, writer_model=fast_model)
+        ag.pointing = False
         ag.pixel = False                     # no OCR/mouse fallback: this measures the vision rung alone
         for want in wants:
             off = LOG.stat().st_size

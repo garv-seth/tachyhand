@@ -28,7 +28,7 @@ from .answer import SYSTEM as ANSWER_SYS, computed, is_question, relevant_text
 from .policy.deeplinks import deeplink, has_followup, only_asks
 from .policy.validator import Policy, Rejected, Risk, classify, validate
 from .types import Action, Observation, Op, now_ns
-from . import vision
+from . import chain, vision
 
 APPS = {"calculator": "com.apple.calculator", "calc": "com.apple.calculator",
         "textedit": "com.apple.TextEdit", "text edit": "com.apple.TextEdit",
@@ -355,6 +355,7 @@ class Agent:
         self.pixel = True            # fall back to screen text when a label is not in the AX tree
         self._pixel_app: str | None = None
         self._want_pixel = False
+        self.pointing = True         # free-form canvases: the 9B points, a guarded click lands there
         self.vision = True           # look at a marked screenshot when labels run out (needs a vision planner)
         self._vision_ok: bool | None = None
 
@@ -432,6 +433,43 @@ class Agent:
         log.t_ns, log.ms_act = now_ns(), (now_ns() - t1) / 1e6
         r.steps.append(log); done.append(f"{line} (box {i + 1})")
         await self.d.wait_change(o.generation, 0.3, 0.02)
+        return "acted"
+
+    async def point(self, r, goal: str, app: str) -> str:
+        """Canvas step: no control to box, so the 9B points at the spot and a guarded click lands there.
+        -> acted|none|stop. Only for harmless-sounding requests: a pixel has no name the validator could check."""
+        if not self.pointing or is_question(goal) or classify(goal) is not Risk.LOW:
+            return "none"
+        t0 = now_ns()
+        try:
+            snap = await self.d.snapshot(app, [], max_width=1280)
+        except Exception as e:
+            r.detail = (r.detail + "; " if r.detail else "") + f"vision unavailable ({e})"
+            return "none"
+        out = await asyncio.to_thread(_chat, self.planner_url, self.planner_model,
+                                      vision.image_message(vision.POINT_SYS, f"Request: {strip_app_prefix(goal)}",
+                                                           snap["jpeg_b64"]), 40, dict(self.planner_extra or {}))
+        pt = vision.parse_point(out)
+        sc = vision.to_screen(pt[0], pt[1], snap) if pt else None
+        if sc is None:
+            r.detail = (r.detail + "; " if r.detail else "") + "vision could not find it on screen"
+            return "none"
+        label = pt[2] or "that spot"
+        if classify(label) is not Risk.LOW:
+            r.status, r.detail = "needs_review", f"'{label}' needs your confirmation"
+            await self.say(f"{label} needs your OK.")
+            return "stop"
+        log = StepLog(step=f"click {label}", target=f"({sc[0]:.0f}, {sc[1]:.0f}) {label}", how="point",
+                      ms_decide=(now_ns() - t0) / 1e6)
+        t1 = now_ns()
+        try:
+            await self.d.point_click(app, sc[0], sc[1], snap["window"])
+        except Exception as e:
+            r.detail = (r.detail + "; " if r.detail else "") + f"click refused ({e})"
+            return "none"
+        r.t_first_action_ns = r.t_first_action_ns or t1
+        log.t_ns, log.ms_act = now_ns(), (now_ns() - t1) / 1e6
+        r.steps.append(log)
         return "acted"
 
     async def look_answer(self, goal: str, app: str) -> str | None:
@@ -649,6 +687,36 @@ class Agent:
         return steps
 
     async def run(self, goal: str) -> AgentResult:
+        parts = chain.split(goal, APPS, INTENTS)
+        if parts:
+            return await self.run_chain(goal, parts)
+        return await self.run_one(goal)
+
+    async def run_chain(self, goal: str, parts: list[tuple[str, str]]) -> AgentResult:
+        """One part per app, in order; each later part gets the earlier result where it says "it"/"the result"."""
+        r = AgentResult(goal=goal, t_start_ns=now_ns())
+        value = ""
+        for i, (clause, app) in enumerate(parts):
+            if i and value:
+                clause = chain.carry(clause, value)
+            name = APP_NAMES.get(app)
+            if name and name.lower() not in clause.lower():
+                clause = f"In {name}, {clause}"
+            sub = await self.run_one(clause)
+            r.app, r.plans = sub.app, r.plans + sub.plans
+            r.steps += sub.steps
+            r.plan_texts += sub.plan_texts
+            r.t_first_action_ns = r.t_first_action_ns or sub.t_first_action_ns
+            r.detail = "; ".join(x for x in (r.detail, f"[{i + 1}] {clause}: {sub.status}") if x)
+            if sub.status != "done":
+                r.status, r.summary = sub.status, sub.summary or sub.detail
+                r.t_end_ns = now_ns()
+                return r
+            value = sub.summary or value
+        r.status, r.summary, r.t_end_ns = "done", value, now_ns()
+        return r
+
+    async def run_one(self, goal: str) -> AgentResult:
         self._opened, self._raised = None, False
         r = await self._run(goal)
         if r.status == "done" and r.app and is_question(goal) and r.app != "com.apple.calculator" \
@@ -786,6 +854,8 @@ class Agent:
                     vision_tried, self._want_vision = True, False
                     r.plans += 1
                     res = await self.look(r, goal, app, obs, done)
+                    if res == "none" and not vision.marks_for(obs, goal):
+                        res = await self.point(r, goal, app)      # nothing to box: a canvas
                     if res == "stop":
                         return r
                     if res == "acted" and len(r.steps) == 1 and not self.needs_depth(goal) and not is_question(goal):
@@ -832,7 +902,8 @@ class Agent:
                         return r
                     if kind == "wait":
                         waits += 1
-                        if not r.steps and not vision_tried and self.vision and vision.has_unlabeled(obs):
+                        if not r.steps and not vision_tried and self.vision and \
+                                (vision.has_unlabeled(obs) or vision.is_canvas(obs)):
                             self._want_vision = True    # nothing it can name fits, but there are icon buttons: look
                             break
                         await self.d.wait_change(obs.generation, 0.5)

@@ -309,6 +309,52 @@ final class PixelLane: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
         return ["target": id, "frame_seq": fs, "point": ["x": pt.x, "y": pt.y], "t_dispatch_ns": t0, "t_done_ns": nowNs()]
     }
 
+    /// Click a point the vision rung chose on a window still (free-form canvases: maps, drawings, games).
+    /// Guards: the app is the allowlisted target, its window has not moved or resized since the still was taken,
+    /// the point is inside that window and not covered by another window, and no person is using the input devices.
+    func pointClick(bundle: String, _ p: [String: Any]) throws -> Any {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else {
+            throw WorkerError("not_running", "\(bundle) is not running")
+        }
+        guard let x = p["x"] as? Double, let y = p["y"] as? Double,
+              let w = p["window"] as? [String: Double], let wx = w["x"], let wy = w["y"], let ww = w["w"], let wh = w["h"]
+        else { throw WorkerError("bad_request", "x, y and window {x,y,w,h} required") }
+        let expected = CGRect(x: wx, y: wy, width: ww, height: wh)
+        let pid = app.processIdentifier
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { throw WorkerError("no_window", "window list unavailable") }
+        let wins = list.compactMap { w -> CGRect? in
+            guard (w[kCGWindowOwnerPID as String] as? pid_t) == pid, (w[kCGWindowLayer as String] as? Int) == 0,
+                  let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { return nil }
+            return CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
+        }
+        guard wins.contains(where: { abs($0.minX - expected.minX) <= 2 && abs($0.minY - expected.minY) <= 2
+                                     && abs($0.width - expected.width) <= 2 && abs($0.height - expected.height) <= 2 }) else {
+            throw WorkerError("stale", "the window moved or resized since the snapshot")
+        }
+        let pt = CGPoint(x: x, y: y)
+        guard expected.insetBy(dx: 1, dy: 1).contains(pt) else { throw WorkerError("out_of_window", "point outside the window") }
+        let minIdle = (p["min_user_idle_s"] as? Double) ?? 2.0
+        let sinceOwn = Double(nowNs() &- lastOwnInputNs) / 1e9
+        let idle = PixelLane.userIdleSeconds()
+        if idle < minIdle && idle < sinceOwn - 0.3 {
+            throw WorkerError("user_active", "a person used the mouse or keyboard in the last \(minIdle) s")
+        }
+        guard topmostOwner(at: pt) == pid else { throw WorkerError("occluded", "another window covers the point") }
+        let t0 = nowNs()
+        let back = CGEvent(source: nil)?.location ?? pt
+        let src = CGEventSource(stateID: .privateState)
+        for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+            let e = CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: pt, mouseButton: .left)
+            e?.setIntegerValueField(.mouseEventClickState, value: 1)
+            e?.post(tap: .cghidEventTap)
+            lastOwnInputNs = nowNs()
+        }
+        CGWarpMouseCursorPosition(back); lastOwnInputNs = nowNs()
+        CGAssociateMouseAndMouseCursorPosition(1)
+        return ["point": ["x": x, "y": y], "t_dispatch_ns": t0, "t_done_ns": nowNs()]
+    }
+
     private func topmostOwner(at pt: CGPoint) -> pid_t {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return -1 }
         for w in list {   // front to back
