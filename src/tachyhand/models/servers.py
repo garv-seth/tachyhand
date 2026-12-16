@@ -29,6 +29,7 @@ class Server:
     slots: int
     extra: list[str] = field(default_factory=list)
     alias: str = ""
+    vision: bool = False       # load the model's image projector (mmproj) if it has one
 
     @property
     def url(self) -> str:
@@ -40,7 +41,7 @@ SERVERS = {
     "fast": Server("fast", 11600, "qwen3:4b-instruct", 24576, 3, alias="qwen3-4b"),
     # Planner: one short plan per command, ~0.3 s; thinking off.
     "planner": Server("planner", 11601, "qwen3.5:9b-q4_K_M", 16384, 2, ["--reasoning-budget", "0"],
-                      alias="qwen3.5-9b"),
+                      alias="qwen3.5-9b", vision=True),   # also the eyes: reads marked screenshots
 }
 
 
@@ -65,6 +66,25 @@ def gguf_for(model: str) -> Path:
                 raise ValueError(f"{model}: not a GGUF build (try a q4_K_M / q8_0 tag)")
             return blob
     raise ValueError(f"{model}: manifest has no model layer")
+
+
+def projector_for(model: str) -> Path | None:
+    """The image projector (mmproj) shipped with an Ollama tag, or <model>.mmproj.gguf next to a .gguf; else None."""
+    p = Path(model).expanduser()
+    if p.suffix == ".gguf":
+        c = p.with_suffix(".mmproj.gguf")
+        return c if c.exists() else None
+    name, _, tag = model.partition(":")
+    ns, _, short = name.rpartition("/")
+    man = OLLAMA / "manifests/registry.ollama.ai" / (ns or "library") / short / (tag or "latest")
+    try:
+        for layer in json.loads(man.read_text())["layers"]:
+            if layer["mediaType"] == "application/vnd.ollama.image.projector":
+                blob = OLLAMA / "blobs" / layer["digest"].replace(":", "-")
+                return blob if blob.exists() else None
+    except Exception:
+        pass
+    return None
 
 
 def llama_server() -> str:
@@ -100,7 +120,8 @@ def pid_of(s: Server) -> int | None:
 def command(s: Server) -> list[str]:
     return [llama_server(), "--model", str(gguf_for(s.model)), "--port", str(s.port), "--host", "127.0.0.1",
             "-c", str(s.ctx), "-np", str(s.slots), "-ngl", "99", "--flash-attn", "on", "--jinja", "--no-webui",
-            *(["--alias", s.alias] if s.alias else []), *s.extra]
+            *(["--alias", s.alias] if s.alias else []), *s.extra,
+            *(["--mmproj", str(mp)] if s.vision and (mp := projector_for(s.model)) else [])]
 
 
 def up(s: Server, wait_s: float = 120) -> str:

@@ -63,7 +63,27 @@ layout();
 </script></body></html>
 """
 
+/// Icons mode (-mode icons): a toolbar of image-only buttons with no accessibility labels, the case only vision
+/// can read. Every press is logged as `icon_click` with the symbol name, then the buttons are reshuffled.
+let iconSymbols = ["gearshape", "star", "bell", "trash", "heart", "magnifyingglass", "plus", "pencil", "house",
+                   "envelope", "folder", "calendar"]
+
 final class Lab: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
+    var iconButtons: [NSButton] = []
+    var iconRng = SystemRandomNumberGenerator()
+
+    func layoutIcons() {
+        var order = iconButtons; order.shuffle(using: &iconRng)
+        for (i, b) in order.enumerated() {
+            b.frame = NSRect(x: 16 + (i % 6) * 56, y: 110 - (i / 6) * 56, width: 44, height: 44)
+        }
+    }
+
+    @objc func onIcon(_ b: NSButton) {
+        write(["event": "icon_click", "label": b.identifier?.rawValue ?? "", "t_ns": nowNs()])
+        layoutIcons()
+    }
+
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         write(["event": "web_click", "label": (m.body as? String) ?? "", "t_ns": nowNs()])
     }
@@ -111,6 +131,29 @@ final class Lab: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             window.contentView!.addSubview(web)
             web.loadHTMLString(webPage, baseURL: nil)
             write(["event": "web_ready", "t_ns": nowNs()])
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        if UserDefaults.standard.string(forKey: "mode") == "icons" {
+            window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 360, height: 180),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.title = "ReactionLab Icons"
+            window.isRestorable = false
+            for name in iconSymbols {
+                let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)!
+                    .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 20, weight: .regular))!
+                let b = NSButton(image: img, target: self, action: #selector(onIcon(_:)))
+                b.bezelStyle = .regularSquare
+                b.identifier = NSUserInterfaceItemIdentifier(name)
+                b.setAccessibilityLabel("")        // no name, no help: only the picture says what it is
+                b.setAccessibilityHelp(nil)
+                b.setAccessibilityIdentifier("")
+                window.contentView!.addSubview(b)
+                iconButtons.append(b)
+            }
+            layoutIcons()
+            write(["event": "icons_ready", "t_ns": nowNs()])
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return

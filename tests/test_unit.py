@@ -311,3 +311,27 @@ def test_counting_is_computed():
     assert computed("how many words are in it?", o) == "4 words."
     assert computed("how many lines?", o) == "2 lines."
     assert computed("what is this?", o) is None
+
+
+def test_vision_helpers():
+    from tachyhand import vision
+    from tachyhand.policy.validator import Risk, classify
+    from tachyhand.types import Observation
+    assert vision.parse_pick("7: trash can icon", 9) == (6, "trash can icon")
+    assert vision.parse_pick("Box 3 - gear", 9) == (2, "gear")
+    assert vision.parse_pick("0: none", 9) is None
+    assert vision.parse_pick("12: x", 9) is None
+    assert vision.parse_pick("", 9) is None
+    assert vision.wants_vision("click the gear icon") and not vision.wants_vision("press Save")
+    assert classify("trash can icon") is Risk.REVIEW and classify("recycle bin") is Risk.REVIEW
+    o = Observation.from_json({"app": "x", "pid": 1, "t_ns": 0, "generation": 1, "nodes": [
+        {"id": "w", "role": "AXWindow", "frame": [0, 0, 800, 600]},
+        {"id": "a", "role": "AXButton", "frame": [10, 10, 24, 24]},
+        {"id": "b", "role": "AXButton", "title": "Save", "frame": [50, 10, 60, 24]},
+        {"id": "c", "role": "AXButton", "frame": [10, 10, 24, 24]},          # duplicate frame
+        {"id": "d", "role": "AXButton", "frame": [900, 10, 24, 24]},         # outside the window
+        {"id": "e", "role": "AXGroup", "frame": [0, 0, 800, 600]}],
+        "candidates": [{"id": i, "op": "press", "role": "AXButton", "name": n}
+                       for i, n in (("a", None), ("b", "Save"), ("c", None), ("d", None), ("e", None))]})
+    m = vision.marks_for(o)
+    assert [c.id for c, _, _ in m] == ["a", "b"]

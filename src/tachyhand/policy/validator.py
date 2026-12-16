@@ -20,7 +20,7 @@ _REVIEW = re.compile(r"\b(send|post|publish|submit|delete|remove|erase|trash|buy
                      r"upload|share|install|grant|allow|sign ?in|log ?in|password|transfer|empty|"
                      r"close window|quit|discard|don'?t save|revert|restart|shut ?down|log ?out|sign ?out|"
                      r"force quit|sleep|lock screen|reset|erase|format|uninstall|move to trash|replace|overwrite|"
-                     r"turn off|disable|factory)\b", re.I)
+                     r"turn off|disable|factory|bin|garbage|wastebasket)\b", re.I)
 
 
 @dataclass

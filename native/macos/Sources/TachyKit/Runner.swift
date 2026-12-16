@@ -62,6 +62,7 @@ public func runWorker(_ argv: [String]) -> Never {
     let dispatcher = Dispatcher(backend: backend, allow: allow, emit: out.write)
     let voice = VoiceEngine(event: dispatcher.event)
     let pixel = PixelLane(event: dispatcher.event)
+    let snapper = Snapshotter(event: dispatcher.event)
     dispatcher.extensions = [
         "permissions_full": { _ in Permissions.status() },
         "permissions_request": { _ in Permissions.request() },
@@ -78,6 +79,7 @@ public func runWorker(_ argv: [String]) -> Never {
         "user_idle": { _ in ["seconds": pixel.humanIdleSeconds()] },
         "pixel_observe": { _ in try pixel.observe() },
         "pixel_click": { try pixel.click($0) },
+        "snapshot": { p in try snapper.snap(bundle: try dispatcher.requireAllowed(p), p) },
     ]
     let ready = #"{"event":"ready","params":{"backend":"\#(backendKind)","pid":\#(getpid())}}"#
 

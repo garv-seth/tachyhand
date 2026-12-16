@@ -315,6 +315,17 @@ async def cmd_pixel_reaction(args) -> int:
     return 0
 
 
+async def cmd_icons(args) -> int:
+    from .tasks.icons import run_icons
+    purl, pm = (args.planner_url, args.planner_model) if args.planner_url else planner_for(args.planner, FAST, "qwen3-4b")
+    out = (await run_icons(n=args.n, seed=args.seed, semantic=args.semantic,
+                           planner_url=purl, planner_model=pm)).summary()
+    print(json.dumps(out, indent=1)[:3000])
+    if args.out:
+        Path(args.out).write_text(json.dumps(out, indent=2))
+    return 0
+
+
 async def cmd_web_canvas(args) -> int:
     from .tasks.web_canvas import run_web_canvas
     purl, pm = planner_for(args.planner, FAST, "qwen3-4b")
@@ -380,6 +391,14 @@ def main(argv=None) -> int:
     pr = sub.add_parser("pixel-reaction", help="AX-invisible target: screen capture + OCR + guarded click")
     pr.add_argument("--rounds", type=int, default=20); pr.add_argument("--fps", type=float, default=120)
     pr.add_argument("--accurate", action="store_true"); pr.add_argument("--out")
+    ic = sub.add_parser("icons", help="agent presses unlabeled icon buttons (vision rung)")
+    ic.add_argument("--n", type=int, default=24)
+    ic.add_argument("--seed", type=int, default=7)
+    ic.add_argument("--semantic", action="store_true", help="say what the icon does, not how it looks")
+    ic.add_argument("--planner", default="auto")
+    ic.add_argument("--planner-url", default="")
+    ic.add_argument("--planner-model", default="")
+    ic.add_argument("--out", default="")
     wc = sub.add_parser("web-canvas", help="agent presses canvas-drawn buttons on a WebKit page (pixel lane)")
     wc.add_argument("--n", type=int, default=20); wc.add_argument("--out")
     wc.add_argument("--semantic", action="store_true", help="natural phrasings instead of exact labels")
@@ -418,7 +437,7 @@ def main(argv=None) -> int:
           "reaction": cmd_reaction, "tapping": cmd_tapping, "textedit": cmd_textedit,
           "do": cmd_do, "listen": cmd_listen,
           "pixel-reaction": cmd_pixel_reaction,
-          "web-canvas": cmd_web_canvas,
+          "web-canvas": cmd_web_canvas, "icons": cmd_icons,
           "real-apps": cmd_real_apps, "models": cmd_models, "setup": cmd_setup}[args.cmd]
     try:
         return asyncio.run(fn(args))

@@ -207,6 +207,30 @@ class WorkerDriver:
         return ActionReceipt(generation=r["generation"], target=r["target"], op=Op(r["op"]),
                              t_dispatch_ns=r["t_dispatch_ns"], t_done_ns=r["t_done_ns"] or r["t_dispatch_ns"])
 
+    async def snapshot(self, bundle_id: str, marks: list[list[float]] | None = None, max_width: int = 1280,
+                       timeout_s: float = 6.0) -> dict:
+        """JPEG of the app's main window with numbered boxes over `marks` ([x, y, w, h] screen points).
+        Returns {"jpeg_b64", "width", "height", "window", "scale", "ms"}; raises DriverError on failure."""
+        self._snap_req = getattr(self, "_snap_req", 0) + 1
+        req = self._snap_req
+        q = self.listen()
+        try:
+            await self.call("snapshot", bundle_id=bundle_id, req=req, marks=marks or [], max_width=max_width)
+            loop = asyncio.get_running_loop()
+            end = loop.time() + timeout_s
+            while (left := end - loop.time()) > 0:
+                msg = await asyncio.wait_for(q.get(), left)
+                p = msg.get("params", {})
+                if msg.get("event") == "snapshot" and p.get("req") == req:
+                    if "error" in p:
+                        raise DriverError("snapshot", p["error"])
+                    return p
+            raise asyncio.TimeoutError
+        except asyncio.TimeoutError:
+            raise DriverError("snapshot_timeout", f"no snapshot of {bundle_id} within {timeout_s} s") from None
+        finally:
+            self.unlisten(q)
+
     async def simulate_external_change(self) -> None:
         await self.call("simulate_external_change")
 

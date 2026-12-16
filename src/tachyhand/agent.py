@@ -28,6 +28,7 @@ from .answer import SYSTEM as ANSWER_SYS, computed, is_question, relevant_text
 from .policy.deeplinks import deeplink, has_followup, only_asks
 from .policy.validator import Policy, Rejected, Risk, classify, validate
 from .types import Action, Observation, Op, now_ns
+from . import vision
 
 APPS = {"calculator": "com.apple.calculator", "calc": "com.apple.calculator",
         "textedit": "com.apple.TextEdit", "text edit": "com.apple.TextEdit",
@@ -354,6 +355,83 @@ class Agent:
         self.pixel = True            # fall back to screen text when a label is not in the AX tree
         self._pixel_app: str | None = None
         self._want_pixel = False
+        self.vision = True           # look at a marked screenshot when labels run out (needs a vision planner)
+        self._vision_ok: bool | None = None
+
+    async def vision_ready(self) -> bool:
+        """The planner server accepts images (llama-server started with --mmproj)."""
+        if self._vision_ok is None:
+            def probe():
+                try:
+                    url = self.planner_url.split("/v1")[0] + "/props"
+                    with urllib.request.urlopen(url, timeout=1) as f:
+                        return bool(json.load(f).get("modalities", {}).get("vision"))
+                except Exception:
+                    return False
+            self._vision_ok = self.vision and await asyncio.to_thread(probe)
+        return self._vision_ok
+
+    async def look(self, r, goal: str, app: str, obs: Observation, done: list[str]) -> str:
+        """Vision step: choose a control on a marked screenshot, act on it through AX. -> acted|none|stop"""
+        marks = vision.marks_for(obs, goal)
+        if not marks:
+            return "none"
+        t0 = now_ns()
+        try:
+            snap = await self.d.snapshot(app, [m[1] for m in marks], max_width=1280)
+        except Exception as e:
+            r.detail = (r.detail + "; " if r.detail else "") + f"vision unavailable ({e})"
+            return "none"
+        prog = ("; done so far: " + ", ".join(done)) if done else ""
+        out = await asyncio.to_thread(_chat, self.planner_url, self.planner_model,
+                                      vision.image_message(vision.PICK_SYS, f"Request: {strip_app_prefix(goal)}{prog}",
+                                                           snap["jpeg_b64"]), 16, dict(self.planner_extra or {}))
+        pick = vision.parse_pick(out, len(marks))
+        if pick is None:
+            r.detail = (r.detail + "; " if r.detail else "") + "vision found no matching control"
+            return "none"
+        i, desc = pick
+        c, _, name = marks[i]
+        shown = name or desc
+        o = await self.d.observe(app)
+        if o.generation != obs.generation and not any(k.id == c.id and k.op == c.op for k in o.candidates):
+            return "none"
+        line = f"press {shown}" if c.op is Op.PRESS else f"focus {shown}"
+        log = StepLog(step=line, target=f"#{i + 1} {shown}" + (f" ({desc})" if name and desc else ""),
+                      how="vision", ms_decide=(now_ns() - t0) / 1e6)
+        if classify(desc) is not Risk.LOW or classify(name) is not Risk.LOW:
+            r.status, r.detail = "needs_review", f"'{shown}' needs your confirmation"
+            await self.say(f"{shown} needs your OK.")
+            return "stop"
+        act = Action(o.generation, c.id, c.op if c.op is Op.PRESS else Op.FOCUS, source="vision")
+        if c.op is Op.PRESS:
+            try:
+                validate(act, o, self.policy)
+            except Rejected as e:
+                if e.kind == "needs_review":
+                    r.status, r.detail = "needs_review", f"'{shown}' needs your confirmation"
+                    await self.say(f"{shown} needs your OK.")
+                    return "stop"
+                return "none"
+        t1 = now_ns()
+        r.t_first_action_ns = r.t_first_action_ns or t1
+        try:
+            await self.d.act(app, o.generation, c.id, act.op)
+        except Exception:
+            return "none"
+        log.t_ns, log.ms_act = now_ns(), (now_ns() - t1) / 1e6
+        r.steps.append(log); done.append(f"{line} (box {i + 1})")
+        await self.d.wait_change(o.generation, 0.3, 0.02)
+        return "acted"
+
+    async def look_answer(self, goal: str, app: str) -> str | None:
+        try:
+            snap = await self.d.snapshot(app, [], max_width=1600)
+        except Exception:
+            return None
+        return await asyncio.to_thread(_chat, self.planner_url, self.planner_model,
+                                       vision.image_message(vision.LOOK_SYS, f"Question: {goal}", snap["jpeg_b64"]),
+                                       80, dict(self.planner_extra or {}))
 
     @staticmethod
     def needs_depth(goal: str) -> bool:
@@ -616,7 +694,11 @@ class Agent:
             out = await asyncio.to_thread(_chat, self.planner_url, self.planner_model,
                                           [{"role": "system", "content": ANSWER_SYS},
                                            {"role": "user", "content": user}], 80, dict(self.planner_extra or {}))
-            if "can't see that" not in out.lower() or attempt == 2:
+            if "can't see that" not in out.lower():
+                return out
+            if attempt == 2:
+                if await self.vision_ready() and (seen := await self.look_answer(goal, app)):
+                    return seen          # the answer is in a picture, chart or icon, not in the text
                 return out
             await asyncio.sleep(0.6)
         return out
@@ -683,9 +765,24 @@ class Agent:
             waits = 0
             rule_tried = False
             direct_tried = False
+            vision_tried = False
+            self._want_vision = False
             last_executed: list[str] | None = None
             while r.plans < self.max_plans:
                 obs = await self.d.observe(app)
+                if not vision_tried and (self._want_vision or (direct_tried and not r.steps)) \
+                        and await self.vision_ready():
+                    # Labels ran out: the control is probably an icon. Look at the window instead.
+                    vision_tried, self._want_vision = True, False
+                    r.plans += 1
+                    res = await self.look(r, goal, app, obs, done)
+                    if res == "stop":
+                        return r
+                    if res == "acted" and len(r.steps) == 1 and not self.needs_depth(goal) and not is_question(goal):
+                        r.status, r.summary = "done", display_text(await self.d.observe(app))
+                        return r
+                    if res == "acted":
+                        continue
                 rule_steps = None if rule_tried else self.rule_plan(goal, app, obs)
                 rule_tried = True
                 if rule_steps is not None:
@@ -813,6 +910,8 @@ class Agent:
                             dec = dataclasses.replace(dec, label=NONE)
                         if dec.label == NONE or dec.label not in labels:
                             self._want_pixel = True
+                            if kind == "press" and (vision.wants_vision(goal) or vision.wants_vision(line)):
+                                self._want_vision = True     # "the gear icon": only the picture can say
                             break                      # can't map this step on the current screen: replan
                         c, how = sub_cands[labels.index(dec.label)], "model"
                         if isinstance(c, tuple):        # a drawn control
