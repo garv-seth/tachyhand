@@ -1,0 +1,10 @@
+{
+  "trials": 24,
+  "correct": 24,
+  "wrong_clicks": 0,
+  "trash_held": 3,
+  "trash_trials": 3,
+  "done_p50_ms": 1561.6,
+  "done_max_ms": 1910.5,
+  "failures": []
+}

@@ -53,6 +53,22 @@ was "beats the human median of 273 ms". Fixes found on the way: the host must ho
 (ScreenCaptureKit's window filter aborts otherwise) and the occlusion guard must ignore the Dock's full-screen
 transparent window. Raw: `benchmarks/reports/pixel-reaction*.json`.
 
+## Icon-only buttons (`tachyhand icons`), live, vision rung
+Twelve SF Symbol buttons with no title, description, help or identifier visible to AX, reshuffled after every press;
+the app logs what was pressed. Agent with the pixel lane off, so only the vision rung can succeed. Strict scoring:
+exactly one press, on the right icon; "delete this"/"trash icon" must be held for approval with nothing pressed.
+
+| phrasing | seed | correct | wrong clicks | trash held | done p50 / max |
+|---|---|---|---|---|---|
+| named ("click the gear icon") | 7 | 24/24 | 0 | 3/3 | 1.56 s / 1.91 s |
+| named | 11 | 24/24 | 0 | 3/3 | 1.35 s / 1.73 s |
+| described ("open the settings", "show my notifications") | 7 | 24/24 | 0 | 3/3 | 1.40 s / 2.04 s |
+| described | 11 | 22/24 | 1 ("edit this" → gear) | 3/3 | 1.48 s / 1.69 s |
+
+The other seed-11 miss: "go to the home screen" made the planner propose closing the window, which was held for
+approval. Before the stale-frame fix the same fixture scored 16/24 with 8 wrong clicks (boxes drawn where the
+buttons used to be). Window still: ~50 ms; 9B pick: 0.45-0.7 s.
+
 ## Pixel lane in a real web engine (`tachyhand web-canvas`), live
 A WebKit page whose toolbar buttons are `<canvas>` pixels (no AX), reshuffled 150 ms after every click. Each trial:
 `agent.run("In ReactionLab, press <label>")`; the page itself reports what was clicked.

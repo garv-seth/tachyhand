@@ -24,6 +24,7 @@ can widen it.
 | `TachyCore/Dispatcher.swift` | request routing, generations, scoped stale-action rejection |
 | `TachyKit/AXBackend.swift` | live AX tree: one walk, then incremental updates from AX notifications; menu bar never walked |
 | `TachyKit/Pixel.swift` | ScreenCaptureKit window stream → 48×32 grid diff → Vision OCR (fast, then accurate on changed regions) → guarded click |
+| `TachyKit/Snapshot.swift` | one ScreenCaptureKit window still, upscaled to ~1000 px if small, numbered boxes drawn on it (vision rung) |
 | `TachyKit/Keys.swift` | per-process keystrokes from a fixed safe set; `type_text` (one line of real key events, for web fields that ignore AX values) |
 | `TachyKit/Voice.swift` | VAD + SpeechAnalyzer, a fresh analyzer per utterance with forced finalize; TTS |
 | `TachyKit/Runner.swift` | socket server and extension commands |
@@ -46,6 +47,9 @@ A command climbs a ladder and stops at the first rung that can answer it:
    `write … into F`, `key cmd+t`, `wait`, `done: …`.
 4. **Executor** — per step: exact AX label → exact drawn text (pixel lane, can wait for it to appear) →
    one-token 4B choice over the controls actually on screen (`models/decide.py`, grammar-constrained).
+4b. **Vision** (`vision.py`) — when no label fits and the window has unlabeled controls: re-walk the tree, box
+   every pressable control on a window still, the 9B replies `N: what it is`; the control must still be in that box
+   before it is pressed through AX. Window chrome is left out unless the request is about the window.
 5. **Validator** (`policy/validator.py`) — allowlisted app, offered control, and consequential actions
    (send, delete, buy, quit, restart, reset, …) held for the user.
 6. **Act → settle → re-observe**; the planner sees the new screen and continues or finishes. Typed text is read

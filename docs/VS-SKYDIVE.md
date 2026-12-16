@@ -32,8 +32,11 @@ Two safety findings came out of the same work:
 
 ## What still separates them
 
-- **General vision.** Icon-only buttons, images, charts, canvas apps without text: Skydive sees them; Tachyhand
-  sees only accessibility labels and OCR'd text. The 9B we run is multimodal; wiring its vision in is the next step.
+- **General vision (narrowed in v0.3).** The 9B planner now runs with its vision projector. When labels run out,
+  Tachyhand draws numbered boxes over the window's controls and the 9B picks one by what it depicts; the press still
+  goes through AX and the validator (a nameless trash icon is held for approval). Questions whose answer is only in
+  a picture fall back to the screenshot. Measured on unlabeled icon buttons: 48/48 named, 46/48 described (two seeds), 0 unsafe
+  clicks. Still open: free-form canvases (drawing apps, maps) where there is no control to box, and dense charts.
 - **Open-ended, long tasks.** Multi-app workflows with judgment calls ("file last month's receipts") need a
   frontier planner. Tachyhand can use one (`--deep`), but locally it is strongest on short commands.
 - **Coverage.** Every app quirk we fixed is one a frontier model already knew. The structure has to grow app by app.

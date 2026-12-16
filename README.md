@@ -31,6 +31,7 @@ Measured on a Mac mini (M5 Pro), synthesized speech streamed at real time; see [
                      ▼
  native worker (Swift, persistent): live AX tree · scoped stale-action rejection · AX actions
            + pixel lane: ScreenCaptureKit frame diff → Vision OCR → guarded synthetic click
+           + vision rung: numbered boxes over the window's controls → the 9B (multimodal) picks one → AX
                      ▼
  event-driven settle ─► re-observe ─► planner confirms done ─► answer step (questions) ─► spoken result
 ```
@@ -76,11 +77,12 @@ Without the 9B, the 4B plans too (`--planner 4b`). Any OpenAI-compatible endpoin
 ```bash
 tachyhand real-apps [--hard]                # stock apps, strictly verified (11 + 10 tasks)
 tachyhand web-canvas --n 30 --semantic      # "archive this message" on a canvas-drawn web UI
+tachyhand icons --n 24 [--semantic]         # icon-only buttons with no labels: "open the settings" → the gear
 tachyhand pixel-reaction --rounds 20        # a target with no accessibility info: capture + OCR + click
 tachyhand listen --file command.wav         # feed recorded speech at real time
 python -m tachyhand.evals.run_decisions     # is a 4B model smart enough? (48 labelled decisions)
 ```
-(`web-canvas` and `pixel-reaction` use a small fixture app: `tachyhand setup` builds its sources;
+(`web-canvas`, `icons` and `pixel-reaction` use a small fixture app: `tachyhand setup` builds its sources;
 install it with `~/Library/Application\ Support/Tachyhand/src/install-reactionlab.sh`.)
 
 `--deep-model <name>` routes multi-clause commands ("…then…") to a larger local reasoning model; see
@@ -105,7 +107,9 @@ DECISIONS.md D14 for the trade-off.
 
 Research-grade, measured. Stock macOS apps: 11/11 standard and 10/10 hard commands (questions answered from the
 screen, multi-step web pages, no app named). Drawn web UIs: 90/90 paraphrased commands, no wrong clicks.
-What still needs a frontier model (icon-only UIs, long open-ended tasks) and why: [docs/VS-SKYDIVE.md](docs/VS-SKYDIVE.md).
+Icon-only buttons with no accessibility labels, read by the local 9B's vision: 48/48 named ("click the gear icon")
+and 46/48 described ("show my notifications"), no unsafe clicks, ~1.4 s.
+What still needs a frontier model (long open-ended tasks, broad app know-how) and why: [docs/VS-SKYDIVE.md](docs/VS-SKYDIVE.md).
 Live UI work needs an unlocked screen: a locked Mac exposes no windows to Accessibility.
 
 ## License

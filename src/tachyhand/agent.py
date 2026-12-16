@@ -373,10 +373,16 @@ class Agent:
 
     async def look(self, r, goal: str, app: str, obs: Observation, done: list[str]) -> str:
         """Vision step: choose a control on a marked screenshot, act on it through AX. -> acted|none|stop"""
+        t0 = now_ns()
+        # Frames in the live tree can be stale: apps move and scroll controls without posting AX notifications.
+        # Re-walk so the boxes are drawn where the controls are now.
+        try:
+            obs = await self.d.observe(app, max_age_ms=0)
+        except Exception:
+            pass
         marks = vision.marks_for(obs, goal)
         if not marks:
             return "none"
-        t0 = now_ns()
         try:
             snap = await self.d.snapshot(app, [m[1] for m in marks], max_width=1280)
         except Exception as e:
@@ -393,9 +399,13 @@ class Agent:
         i, desc = pick
         c, _, name = marks[i]
         shown = name or desc
-        o = await self.d.observe(app)
-        if o.generation != obs.generation and not any(k.id == c.id and k.op == c.op for k in o.candidates):
+        # Act only if the control is still exactly inside the box the model looked at.
+        o = await self.d.observe(app, max_age_ms=0)
+        here = vision.at_frame(o, marks[i][1], c.op)
+        if here is None:
+            r.detail = (r.detail + "; " if r.detail else "") + "vision target moved"
             return "none"
+        c = here
         line = f"press {shown}" if c.op is Op.PRESS else f"focus {shown}"
         log = StepLog(step=line, target=f"#{i + 1} {shown}" + (f" ({desc})" if name and desc else ""),
                       how="vision", ms_decide=(now_ns() - t0) / 1e6)
@@ -822,6 +832,9 @@ class Agent:
                         return r
                     if kind == "wait":
                         waits += 1
+                        if not r.steps and not vision_tried and self.vision and vision.has_unlabeled(obs):
+                            self._want_vision = True    # nothing it can name fits, but there are icon buttons: look
+                            break
                         await self.d.wait_change(obs.generation, 0.5)
                         break
                     if kind == "key":
@@ -910,7 +923,8 @@ class Agent:
                             dec = dataclasses.replace(dec, label=NONE)
                         if dec.label == NONE or dec.label not in labels:
                             self._want_pixel = True
-                            if kind == "press" and (vision.wants_vision(goal) or vision.wants_vision(line)):
+                            if kind == "press" and (vision.wants_vision(goal) or vision.wants_vision(line)
+                                                    or vision.has_unlabeled(obs)):
                                 self._want_vision = True     # "the gear icon": only the picture can say
                             break                      # can't map this step on the current screen: replan
                         c, how = sub_cands[labels.index(dec.label)], "model"

@@ -123,3 +123,16 @@
 ### D24. 9B plans by default; no 4B cascade
 - The 4B planned short commands as accurately in two runs (60/60, ~210 ms) but mis-mapped one in a third.
   Correctness first: the 9B plans whenever it runs (~360 ms on drawn UIs); `--planner 4b` stays available.
+
+### D25. Vision as a rung, not a replacement
+- The 9B we already run is multimodal (Ollama ships its projector), so vision costs no new model or download.
+- It runs only when labels run out: an icon-ish request with no matching label, or a planner that would otherwise
+  wait while the window has unlabeled buttons. Structured paths stay first because they are 10-100× faster.
+- Set-of-marks, not coordinates: the model picks a numbered box drawn over a real AX control, so it can only choose
+  among controls the OS offered, and the action is still an AX press through the validator. Both the model's
+  description and the AX name are risk-checked, so "trash can icon" with no name is held for approval.
+- Frames in the live tree can be stale (apps move and scroll controls without AX notifications): the tree is
+  re-walked before boxing, and the chosen control must still match its box before acting. This took the fixture
+  from 16/24 to 24/24.
+- Small windows on 1x displays are upscaled to ~1000 px and tags sit outside the boxes; at 768 px the model
+  sometimes read a neighbour's number.

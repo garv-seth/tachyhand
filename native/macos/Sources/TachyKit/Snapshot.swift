@@ -47,9 +47,11 @@ final class Snapshotter: @unchecked Sendable {
                 // SkyLight asserts if this display lookup runs off the main thread in a background-only host.
                 let filter = await MainActor.run { SCContentFilter(desktopIndependentWindow: win) }
                 let cfg = SCStreamConfiguration()
-                let scale = min(Double(filter.pointPixelScale), maxWidth / Double(win.frame.width))
-                cfg.width = Int(Double(win.frame.width) * scale)
-                cfg.height = Int(Double(win.frame.height) * scale)
+                let capScale = min(Double(filter.pointPixelScale), maxWidth / Double(win.frame.width))
+                // Small windows (and 1x displays) are upscaled to ~1000 px so icons cover enough vision patches.
+                let scale = max(capScale, min(2.0, 1000 / Double(win.frame.width), maxWidth / Double(win.frame.width)))
+                cfg.width = Int(Double(win.frame.width) * capScale)
+                cfg.height = Int(Double(win.frame.height) * capScale)
                 cfg.showsCursor = false
                 let shot = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg)
                 let tCap = nowNs()
@@ -58,7 +60,7 @@ final class Snapshotter: @unchecked Sendable {
                     throw WorkerError("encode", "could not encode the snapshot")
                 }
                 self.event("snapshot", ["req": req, "jpeg_b64": jpeg.base64EncodedString(),
-                                        "width": shot.width, "height": shot.height, "window": rectJSON(win.frame),
+                                        "width": Int(Double(win.frame.width) * scale), "height": Int(Double(win.frame.height) * scale), "window": rectJSON(win.frame),
                                         "scale": scale, "marks": marks.count,
                                         "capture_ms": Double(tCap - t0) / 1e6, "ms": Double(nowNs() - t0) / 1e6])
             } catch {
@@ -71,10 +73,11 @@ final class Snapshotter: @unchecked Sendable {
     /// Draws each mark as a colored outline with its number (1-based) in a filled tag at the top-left corner.
     /// Marks are [x, y, w, h] in global screen points (top-left origin), like AX frames.
     static func render(_ img: CGImage, window: CGRect, scale: Double, marks: [[Double]], quality: Double) -> Data? {
-        let w = img.width, h = img.height
+        let w = Int(window.width * scale), h = Int(window.height * scale)
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        ctx.interpolationQuality = .high
         ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
         let font = CTFontCreateWithName("Helvetica-Bold" as CFString, max(11, 13 * min(scale, 2)), nil)
         for (i, m) in marks.enumerated() {
@@ -91,7 +94,10 @@ final class Snapshotter: @unchecked Sendable {
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1)])
             let line = CTLineCreateWithAttributedString(label)
             let tb = CTLineGetBoundsWithOptions(line, .useOpticalBounds)
-            let tag = CGRect(x: r.minX, y: min(r.maxY, Double(h)) - tb.height - 6, width: tb.width + 6, height: tb.height + 6)
+            // Tag just above the box's top-left corner, so it doesn't cover the icon; inside if there is no room.
+            let th = tb.height + 6
+            let ty = r.maxY + th <= Double(h) ? r.maxY : min(r.maxY, Double(h)) - th
+            let tag = CGRect(x: r.minX, y: ty, width: tb.width + 6, height: th)
             ctx.setFillColor(color)
             ctx.fill(tag)
             ctx.textPosition = CGPoint(x: tag.minX + 3 - tb.minX, y: tag.minY + 3 - tb.minY)

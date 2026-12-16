@@ -316,7 +316,7 @@ def test_counting_is_computed():
 def test_vision_helpers():
     from tachyhand import vision
     from tachyhand.policy.validator import Risk, classify
-    from tachyhand.types import Observation
+    from tachyhand.types import Observation, Op
     assert vision.parse_pick("7: trash can icon", 9) == (6, "trash can icon")
     assert vision.parse_pick("Box 3 - gear", 9) == (2, "gear")
     assert vision.parse_pick("0: none", 9) is None
@@ -335,3 +335,17 @@ def test_vision_helpers():
                        for i, n in (("a", None), ("b", "Save"), ("c", None), ("d", None), ("e", None))]})
     m = vision.marks_for(o)
     assert [c.id for c, _, _ in m] == ["a", "b"]
+    # the box is re-checked against the current tree before acting: a moved control is not pressed
+    assert vision.at_frame(o, [10, 10, 24, 24], Op.PRESS).id == "a"
+    assert vision.at_frame(o, [11, 9, 24, 24], Op.PRESS).id == "a"
+    assert vision.at_frame(o, [10, 40, 24, 24], Op.PRESS) is None
+    assert vision.has_unlabeled(o) and not vision.has_unlabeled(o, at_least=9)
+    # window chrome is left out unless the request is about the window
+    o2 = Observation.from_json({"app": "x", "pid": 1, "t_ns": 0, "generation": 1, "nodes": [
+        {"id": "w", "role": "AXWindow", "frame": [0, 0, 800, 600]},
+        {"id": "x", "role": "AXButton", "subrole": "AXCloseButton", "frame": [8, 4, 14, 14]},
+        {"id": "a", "role": "AXButton", "frame": [10, 40, 24, 24]}],
+        "candidates": [{"id": "x", "op": "press", "role": "AXButton", "name": None},
+                       {"id": "a", "op": "press", "role": "AXButton", "name": None}]})
+    assert [c.id for c, _, _ in vision.marks_for(o2, "compose something new")] == ["a"]
+    assert [c.id for c, _, _ in vision.marks_for(o2, "close this window")] == ["x", "a"]

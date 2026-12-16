@@ -29,7 +29,7 @@ LOOKS = {"gearshape": ["click the gear icon", "press the cog button"],
          "calendar": ["click the calendar icon", "press the calendar"],
          "trash": ["click the trash can icon", "press the trash icon"]}
 MEANS = {"gearshape": ["open the settings"], "magnifyingglass": ["start a search"], "plus": ["add a new item"],
-         "pencil": ["compose something new"], "house": ["go to the home screen"], "envelope": ["open the mail"],
+         "pencil": ["edit this"], "house": ["go to the home screen"], "envelope": ["open the mail"],
          "bell": ["show my notifications"], "calendar": ["open the calendar"], "trash": ["delete this"]}
 
 
