@@ -473,7 +473,7 @@ async def cmd_shapes(args) -> int:
 
 async def cmd_mcp(args) -> int:
     from .mcp_server import serve
-    return await serve(args.fast_url, args.fast_model, args.planner)
+    return await serve(args.fast_url, args.fast_model, args.planner, args.min_idle_s)
 
 
 async def cmd_record(args) -> int:
@@ -609,6 +609,8 @@ def main(argv=None) -> int:
                                     "(claude mcp add tachyhand -- tachyhand mcp)")
     mc.add_argument("--fast-url", default=FAST); mc.add_argument("--fast-model", default="qwen3-4b")
     mc.add_argument("--planner", choices=["auto", "4b", "9b"], default="auto")
+    mc.add_argument("--min-idle-s", type=float, default=0.0,
+                    help="refuse do/diagram until the person at the Mac has been idle this long (for background agents)")
     for name in ("do", "listen", "record", "jarvis"):
         sp = sub.add_parser(name, help="record the screen while commands run" if name == "record" else None)
         if name == "do":

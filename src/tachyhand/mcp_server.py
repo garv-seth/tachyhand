@@ -56,9 +56,23 @@ def _version() -> str:
         return "dev"
 
 
+def screen_locked() -> bool:
+    """True when the Mac shows its lock screen: no app windows are reachable, so acting is pointless."""
+    import plistlib
+    import subprocess
+    try:
+        root = plistlib.loads(subprocess.run(["ioreg", "-n", "Root", "-d1", "-a"], capture_output=True,
+                                             timeout=2).stdout)
+        users = root[0].get("IOConsoleUsers", []) if isinstance(root, list) else root.get("IOConsoleUsers", [])
+        return any(u.get("CGSSessionScreenIsLocked") for u in users)
+    except Exception:
+        return False
+
+
 class Server:
-    def __init__(self, fast_url: str, fast_model: str, planner: str = "auto"):
+    def __init__(self, fast_url: str, fast_model: str, planner: str = "auto", min_idle_s: float = 0.0):
         self.fast_url, self.fast_model, self.planner = fast_url, fast_model, planner
+        self.min_idle_s = min_idle_s           # > 0: don't act while a person is using the Mac
         self.d = None
         self.agent = None
         self.lock = asyncio.Lock()
@@ -80,9 +94,35 @@ class Server:
         from .agent import APPS
         return APPS.get(app.strip().lower(), app.strip())
 
+    async def _reset(self):
+        d, self.d, self.agent = self.d, None, None
+        if d is not None:
+            with contextlib.suppress(Exception):
+                await d.__aexit__(None, None, None)
+
     async def call(self, name: str, args: dict) -> dict:
         async with self.lock:                  # one action at a time on one desktop
+            try:
+                return await self._call(name, args)
+            except (ConnectionError, EOFError, asyncio.IncompleteReadError, OSError):
+                # the host serves one client at a time; another client may have replaced this one
+                await self._reset()
+                return await self._call(name, args)
+
+    async def _call(self, name: str, args: dict) -> dict:
+            if name in ("do", "diagram", "look") and screen_locked():
+                return {"content": [{"type": "text", "text": json.dumps(
+                    {"status": "locked", "result": "The Mac's screen is locked, so no app can be used. "
+                                                   "Nothing was done. Someone needs to unlock it first."})}],
+                        "isError": True}
             await self._ensure()
+            if self.min_idle_s > 0 and name in ("do", "diagram"):
+                idle = float((await self.d.call("user_idle")).get("seconds", 1e9))
+                if idle < self.min_idle_s:
+                    msg = (f"Someone is using this Mac right now (last input {idle:.0f}s ago). Nothing was done. "
+                           f"Try again after they have been idle for {self.min_idle_s:.0f}s, or ask them.")
+                    return {"content": [{"type": "text", "text": json.dumps({"status": "busy", "result": msg})}],
+                            "isError": True}
             if name == "do":
                 r = await self.agent.run(str(args.get("command", "")))
                 out = {"status": r.status, "result": r.summary, "detail": r.detail, "app": r.app,
@@ -151,8 +191,8 @@ class Server:
             return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32603, "message": str(e)}}
 
 
-async def serve(fast_url: str, fast_model: str, planner: str = "auto") -> int:
-    srv = Server(fast_url, fast_model, planner)
+async def serve(fast_url: str, fast_model: str, planner: str = "auto", min_idle_s: float = 0.0) -> int:
+    srv = Server(fast_url, fast_model, planner, min_idle_s)
     loop = asyncio.get_running_loop()
     reader = asyncio.StreamReader()
     await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
