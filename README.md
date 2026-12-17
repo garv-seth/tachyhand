@@ -1,16 +1,26 @@
 # Tachyhand
 
-Talk to your Mac and watch it act. Tachyhand is a local, voice-first, low-latency computer-use
-runtime for macOS: on-device speech in, verified UI actions out, with a small local model deciding
-fast and a validator between every decision and the screen. Nothing leaves your Mac.
+**The open-source, fully local alternative to OpenAI Skydive.** Talk to your Mac and it uses your apps.
+Speech, models, vision and voice all run on the Mac: no cloud, no API key, nothing leaves the machine.
+
+<p align="center"><img src="docs/media/hero.gif" width="760" alt="2048 played by voice, then Excalidraw drawn from a spoken explanation, real time"></p>
 
 ```
-pip install tachyhand                       # + 'tachyhand[voice,camera]' for the natural voice and the camera
+pip install 'tachyhand[voice,camera]'
 tachyhand setup --voice --camera
+tachyhand jarvis
 ```
 
-**[Watch the 60-second launch film](https://github.com/garv-seth/tachyhand/releases/download/v0.4.0/tachyhand-launch.mp4)**
-(every clip real time; numbers from the logs).
+- **Fast:** a spoken word becomes an arrow key **185 ms** after you stop talking; model-decided clicks in **78 ms**
+  (timed by the app being clicked). It reads the accessibility tree instead of streaming screenshots, and a 4B model
+  decides with one token.
+- **Plays 2048 by voice, then wins it on its own.** Draws your architecture in Excalidraw while you explain it.
+- **Knows who's who on camera:** "this is Sam" → name tag. Faces stay on the Mac; the vision model only sees them blurred.
+- **"Show me how…"** rings the right button in any app, and clicks nothing.
+- **Any MCP client** (Claude Code, Codex, Cursor) can drive it: `claude mcp add tachyhand -- tachyhand mcp`.
+
+**[Watch the demo, 59 s](https://github.com/garv-seth/tachyhand/releases/download/v0.6.0/tachyhand-local-demos.mp4)**
+(every clip real time; numbers from the logs). Honest limits are below and in [BENCHMARKS.md](BENCHMARKS.md).
 
 ```
 "Calculator, compute 12 times 9"        speech ends ──► 306 ms first action ──► 416 ms "108" (spoken)
@@ -145,6 +155,10 @@ and 46/48 described ("show my notifications"), no unsafe clicks, ~1.4 s. Free-fo
 TextEdit") run one part per app with the earlier result carried forward.
 What still needs a frontier model (long open-ended tasks, broad app know-how) and why: [docs/VS-SKYDIVE.md](docs/VS-SKYDIVE.md).
 Live UI work needs an unlocked screen: a locked Mac exposes no windows to Accessibility.
+
+**Not there yet:** macOS only. Pro creative apps (Photoshop, Lightroom) with few accessible controls. Controls
+scrolled out of view. Long open-ended tasks. If it fails on your Mac, please
+[open an issue](https://github.com/garv-seth/tachyhand/issues) with what you said and the app: that's the roadmap.
 
 ## License
 
