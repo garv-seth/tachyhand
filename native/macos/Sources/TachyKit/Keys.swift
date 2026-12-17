@@ -12,13 +12,19 @@ enum Keys {
     static let letters: [String: CGKeyCode] = ["a": 0, "c": 8, "f": 3, "l": 37, "n": 45, "t": 17,
                                                "1": 18, "2": 19, "3": 20, "4": 21]
 
-    static func press(bundle: String, key: String, command: Bool) throws -> Any {
+    // shift+digit: view shortcuts in drawing apps (Excalidraw ⇧1 zoom to fit, ⇧2 zoom to selection)
+    static let shiftDigits: [String: CGKeyCode] = ["1": 18, "2": 19, "3": 20, "4": 21]
+
+    static func press(bundle: String, key: String, command: Bool, shift: Bool = false) throws -> Any {
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else {
             throw WorkerError("not_running", "\(bundle) is not running")
         }
         let k = key.lowercased()
         let code: CGKeyCode
-        if command {
+        if shift && !command {
+            guard let c = shiftDigits[k] else { throw WorkerError("blocked", "⇧\(key) is not an allowed shortcut") }
+            code = c
+        } else if command {
             guard safeCommand.contains(k), let c = letters[k] else {
                 throw WorkerError("blocked", "⌘\(key) is not an allowed shortcut")
             }
@@ -30,10 +36,10 @@ enum Keys {
         let src = CGEventSource(stateID: .privateState)
         for down in [true, false] {
             guard let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down) else { continue }
-            if command { e.flags = .maskCommand }
+            if command { e.flags = .maskCommand } else if shift { e.flags = .maskShift }
             e.postToPid(app.processIdentifier)
         }
-        return ["key": k, "command": command, "pid": app.processIdentifier, "t_ns": nowNs()]
+        return ["key": k, "command": command, "shift": shift, "pid": app.processIdentifier, "t_ns": nowNs()]
     }
 
     /// Types text into the target app's focused element as real keystrokes (Unicode key events to its pid).

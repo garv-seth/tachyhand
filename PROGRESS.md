@@ -18,6 +18,8 @@
 - Live UI needs an unlocked session (a locked Mac exposes no windows to AX).
 
 ## Released
+- v0.5.0: Skydive's launch demos locally: `play-2048` (voice + solver, won live in 894 moves / 159 s), `diagram`
+  (speech → Excalidraw), MCP `diagram` tool, native `paste` (restores your clipboard) and ⇧digit view keys.
 - v0.4.0: pointing on canvases, multi-app chains, MCP server, private screen recording, CI + PyPI workflows.
 - v0.3.0: vision rung (set-of-marks on window stills, read by the 9B's own projector), vision answers, icons benchmark.
 - v0.2.0: answer step, typed-keystroke fallback, two-model vote, intent routing, Finder/About links.

@@ -22,6 +22,25 @@ so voice runs feed `say`-synthesized 16 kHz speech at real-time pace through the
 model and handles arbitrary visual UIs; this runtime is AX-first; its pixel lane (capture + OCR + guarded click) is new; first numbers below. The numbers above are for
 AX-addressable controls, which is exactly where the research predicted a local runtime can win.
 
+## Skydive's launch demos, locally (live, Safari)
+
+OpenAI showed Skydive playing **2048** by voice and on its own, and drawing an **Excalidraw** diagram while the
+presenters talked. Same tasks here, everything on this Mac:
+
+| Demo | Tachyhand, this Mac | How |
+|---|---|---|
+| 2048 on its own, to the 2048 tile | **won: 894 moves in 159 s (5.6 moves/s), 0 misreads**; decision 10.7 ms p50 / 93 ms p95; key → page settled 149 ms p50 | board read from the accessibility tree (no screenshots), expectimax solver, arrow keys to Safari's process |
+| 2048 by voice ("up", "left"…) | **key sent 190 ms p50 after the word ends**, tiles settled ~135 ms later | moves fire on the recognizer's *partial* text; "play by yourself", "faster", "stop" switch modes |
+| Same solver, offline | 5/5 games reach **4096**, 10 ms p50 per decision | `tests/` + simulator |
+| Excalidraw from a spoken explanation | **each sentence on the canvas 0.8–1.4 s after it's heard** (9B), 7 boxes + 7 arrows right for the reference talk | local 9B turns each sentence into additions (JSON-schema), deterministic layout, pasted through Excalidraw's own clipboard format |
+
+The 2048 page is the original open-source game (MIT) served from localhost: play2048.co now has ads and a welcome
+dialog, and the clean build used to live on GitHub Pages. The solver is a search, not a language model; `--brain model`
+lets the 4B pick every move instead (slower and weaker; it's there to measure). Speech recognition is Apple's on-device
+model; "auth service" came through as "off-service" and the 9B repaired it from context.
+
+Rerun: `tachyhand play-2048 --new`, `tachyhand play-2048 --voice`, `tachyhand diagram --text "..."` or `tachyhand diagram` (mic).
+
 ## Voice → action (end of speech → …), live, `tachyhand listen --speak`
 | spoken command | heard (committed) | commit | first action | done | result |
 |---|---|---|---|---|---|

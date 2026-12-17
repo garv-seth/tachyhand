@@ -305,6 +305,66 @@ async def cmd_listen(args) -> int:
     return 0
 
 
+async def cmd_play_2048(args) -> int:
+    """Open 2048 in Safari and play it: by voice (moves fire on partial words), or on its own."""
+    from .drivers.worker import WorkerDriver
+    from .games import fixture
+    from .games.g2048 import Game, ModelBrain, Solver
+    from .games.voice2048 import Voice2048
+    url = args.url or fixture.serve()
+    if not args.no_open:
+        fixture.open_in("Safari", url, background=args.background)
+        await asyncio.sleep(2.0)
+    brain = ModelBrain(args.fast_url, args.fast_model) if args.brain == "model" else Solver()
+    async with WorkerDriver(backend="ax") as d:
+        g = Game(d)
+        await g.sync(timeout_s=8)
+        if args.new:
+            await g.new_game()
+        if args.voice or args.file:
+            v = Voice2048(d, g, rate=args.rate or 4.0, brain=brain)
+            out = {"voice": await v.run(source="file" if args.file else "mic", path=args.file,
+                                        max_seconds=args.seconds), "board": g.board and __import__(
+                "tachyhand.games.g2048", fromlist=["to_grid"]).to_grid(g.board)}
+        else:
+            rep = await g.play(brain, max_moves=args.moves, max_seconds=args.seconds, rate=args.rate,
+                               target=args.target)
+            out = rep.summary()
+    print(json.dumps(out))
+    if args.out:
+        Path(args.out).write_text(json.dumps(out, indent=1))
+    return 0
+
+
+async def cmd_diagram(args) -> int:
+    """Explain a system out loud (or pass sentences); the diagram is drawn in Excalidraw as you go."""
+    from .canvas.diagram import GraphWriter, LiveDiagram
+    from .drivers.worker import WorkerDriver
+    from .games.fixture import open_in
+    purl, pmodel = planner_for(args.planner, args.fast_url, args.fast_model)
+    writer = GraphWriter(purl, pmodel)
+    await asyncio.to_thread(writer.update, __import__("tachyhand.canvas.diagram", fromlist=["Graph"]).Graph(),
+                            "Warm up.", "")
+    if not args.no_open:
+        open_in("Safari", args.url)
+        await asyncio.sleep(4.0)
+    B = "com.apple.Safari"
+    async with WorkerDriver(backend="ax") as d:
+        # the canvas needs keyboard focus once: a guarded click on empty canvas (waits for you to be idle)
+        snap = await d.snapshot(B, max_width=640)
+        w = snap["window"]
+        await d.point_click(B, w["x"] + w["w"] * 0.85, w["y"] + w["h"] * 0.8, w, min_user_idle_s=args.idle_s)
+        ld = LiveDiagram(d, B, writer)
+        if args.text:
+            for s in args.text:
+                print(json.dumps(await ld.hear(s)))
+        else:
+            for e in await ld.listen(source="file" if args.file else "mic", path=args.file, max_seconds=args.seconds):
+                print(json.dumps(e))
+        print(json.dumps({"boxes": ld.graph.nodes, "arrows": ld.graph.edges}))
+    return 0
+
+
 async def cmd_pixel_reaction(args) -> int:
     from .tasks.pixel_reaction import run_pixel_reaction
     rep = await run_pixel_reaction(args.rounds, fps=args.fps, accurate=args.accurate)
@@ -494,8 +554,28 @@ def main(argv=None) -> int:
         sp.add_argument("--fast-url", default=FAST); sp.add_argument("--fast-model", default="qwen3-4b")
         sp.add_argument("--planner", choices=["auto", "4b", "9b"], default="auto",
                         help="auto = dedicated 9B planner if running on :11601, else the fast 4B")
+    for name in ("play-2048", "diagram"):
+        sp = sub.add_parser(name, help="play 2048 in Safari, by voice or on its own" if name == "play-2048"
+                            else "draw what you explain out loud in Excalidraw")
+        sp.add_argument("--fast-url", default=FAST); sp.add_argument("--fast-model", default="qwen3-4b")
+        sp.add_argument("--no-open", action="store_true", help="use the tab that's already open")
+        sp.add_argument("--file", help="feed recorded speech at real time instead of the mic")
+        sp.add_argument("--seconds", type=float, default=600); sp.add_argument("--out")
+        if name == "play-2048":
+            sp.add_argument("--url", help="default: the original game served from localhost")
+            sp.add_argument("--brain", choices=["solver", "model"], default="solver")
+            sp.add_argument("--rate", type=float, help="moves per second (default: as fast as the page settles)")
+            sp.add_argument("--moves", type=int, default=100000); sp.add_argument("--target", type=int, default=2048)
+            sp.add_argument("--voice", action="store_true", help="listen: up/down/left/right, 'by yourself', faster, stop")
+            sp.add_argument("--background", action="store_true", help="open the tab without bringing Safari forward")
+            sp.add_argument("--new", action="store_true", help="press New Game first")
+        else:
+            sp.add_argument("--url", default="https://excalidraw.com/")
+            sp.add_argument("--text", action="append", help="a sentence to draw from (repeatable) instead of speech")
+            sp.add_argument("--planner", choices=["auto", "4b", "9b"], default="auto")
+            sp.add_argument("--idle-s", type=float, default=2.0, help="your idle time required before the focus click")
     args = p.parse_args(argv)
-    fn = {"doctor": cmd_doctor, "observe": cmd_observe, "demo": cmd_demo,
+    fn = {"play-2048": cmd_play_2048, "diagram": cmd_diagram, "doctor": cmd_doctor, "observe": cmd_observe, "demo": cmd_demo,
           "stale-demo": cmd_stale_demo, "benchmark": cmd_benchmark,
           "reaction": cmd_reaction, "tapping": cmd_tapping, "textedit": cmd_textedit,
           "do": cmd_do, "listen": cmd_listen,

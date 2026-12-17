@@ -18,6 +18,8 @@ pip install tachyhand
 "…stop"                                                 ──► task cancelled 251 ms after the word ends
 "What does laconic mean?"                               ──► 0.37 s "Laconic: using very few words."
 "Go to en.wikipedia.org/wiki/Alan_Turing and tell me the year he was born" ──► 4.8 s "…born in 1912."
+"up" … "left" … "play by yourself"        2048 in Safari ──► key 190 ms after the word; won in 894 moves / 159 s
+"The gateway checks every request with the auth service…" ──► box + arrow on an Excalidraw canvas ~1 s later
 ```
 Measured on a Mac mini (M5 Pro), synthesized speech streamed at real time; see [BENCHMARKS.md](BENCHMARKS.md).
 
@@ -75,7 +77,7 @@ tachyhand do "Compute 12 times 9 in Calculator, then write the result in TextEdi
 ```bash
 claude mcp add tachyhand -- tachyhand mcp
 ```
-Tools: `do` (a plain-English command), `observe` (an app's controls), `look` (a screenshot of an app's window).
+Tools: `do` (a plain-English command), `observe` (an app's controls), `diagram` (boxes and arrows drawn in Excalidraw: "draw our architecture"), `look` (a screenshot of an app's window).
 Consequential actions come back as `needs_review` — an MCP client can't approve them.
 
 **Record a demo** of only the apps involved (nothing else on screen is captured):
@@ -96,6 +98,8 @@ Without the 9B, the 4B plans too (`--planner 4b`). Any OpenAI-compatible endpoin
 ## Benchmarks you can rerun
 
 ```bash
+tachyhand play-2048 --new                   # Skydive's 2048 demo: plays to the 2048 tile in Safari (--voice to steer it)
+tachyhand diagram                           # Skydive's Excalidraw demo: explain a system out loud, watch it drawn
 tachyhand real-apps [--hard]                # stock apps, strictly verified (11 + 10 tasks)
 tachyhand web-canvas --n 30 --semantic      # "archive this message" on a canvas-drawn web UI
 tachyhand icons --n 24 [--semantic]         # icon-only buttons with no labels: "open the settings" → the gear

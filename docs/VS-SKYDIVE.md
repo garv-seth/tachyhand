@@ -40,6 +40,12 @@ Two safety findings came out of the same work:
   Still open: dense charts and fine-grained drags (drawing, sliders on canvases).
 - **Open-ended, long tasks (narrowed in v0.4).** Commands spanning apps run as chains with the result carried
   forward; truly open-ended work ("file last month's receipts") still wants a frontier planner.
+- **Live, continuous tasks (narrowed in v0.5).** Skydive's own launch demos now run here: 2048 played by voice and
+  on its own to the 2048 tile (894 moves, 159 s, board read from the accessibility tree, no screenshots), and an
+  Excalidraw diagram drawn while someone explains a system (each sentence on the canvas ~1 s after it's heard). The
+  pattern: a perception adapter per app (tiles, canvas), a brain that fits the job (a search for 2048, the 9B for
+  language → graph), and the app's own interchange (arrow keys, Excalidraw's clipboard format). What still needs a
+  frontier model: apps we haven't written an adapter for and don't expose structure (pro creative tools).
 - **Coverage.** Every app quirk we fixed is one a frontier model already knew. The structure has to grow app by app.
 
 Where Tachyhand is ahead: everything runs on the Mac (no screen, audio or transcript leaves it), no hourly caps,
