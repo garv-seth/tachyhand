@@ -5,7 +5,8 @@ runtime for macOS: on-device speech in, verified UI actions out, with a small lo
 fast and a validator between every decision and the screen. Nothing leaves your Mac.
 
 ```
-pip install tachyhand
+pip install tachyhand                       # + 'tachyhand[voice,camera]' for the natural voice and the camera
+tachyhand setup --voice --camera
 ```
 
 **[Watch the 60-second launch film](https://github.com/garv-seth/tachyhand/releases/download/v0.4.0/tachyhand-launch.mp4)**
@@ -20,6 +21,8 @@ pip install tachyhand
 "Go to en.wikipedia.org/wiki/Alan_Turing and tell me the year he was born" ──► 4.8 s "…born in 1912."
 "up" … "left" … "play by yourself"        2048 in Safari ──► key 190 ms after the word; won in 894 moves / 159 s
 "The gateway checks every request with the auth service…" ──► box + arrow on an Excalidraw canvas ~1 s later
+"This is Maya." (camera)                   ──► name tag on her face ~0.3 s later; "Who's here?" ──► "Maya and Theo."
+"Show me how to turn on dark mode"                      ──► a ring around Appearance in System Settings, 1.4 s
 ```
 Measured on a Mac mini (M5 Pro), synthesized speech streamed at real time; see [BENCHMARKS.md](BENCHMARKS.md).
 
@@ -98,8 +101,11 @@ Without the 9B, the 4B plans too (`--planner 4b`). Any OpenAI-compatible endpoin
 ## Benchmarks you can rerun
 
 ```bash
-tachyhand play-2048 --new                   # Skydive's 2048 demo: plays to the 2048 tile in Safari (--voice to steer it)
-tachyhand diagram                           # Skydive's Excalidraw demo: explain a system out loud, watch it drawn
+tachyhand jarvis                            # always listening: do it, "show me…", "draw…", natural voice replies
+tachyhand camera                            # "this is Sam", "who's here?", "what am I holding?" (faces stay on the Mac)
+tachyhand show --app settings "how do I turn on dark mode?"   # point at the answer, click nothing
+tachyhand play-2048 --new                   # plays to the 2048 tile in Safari (--voice to steer it)
+tachyhand diagram                           # explain a system out loud, watch it drawn in Excalidraw
 tachyhand real-apps [--hard]                # stock apps, strictly verified (11 + 10 tasks)
 tachyhand web-canvas --n 30 --semantic      # "archive this message" on a canvas-drawn web UI
 tachyhand icons --n 24 [--semantic]         # icon-only buttons with no labels: "open the settings" → the gear

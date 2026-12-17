@@ -76,7 +76,10 @@ async def cmd_doctor(args) -> int:
 
 async def cmd_setup(args) -> int:
     from .setup_cmd import run
-    return run(yes=args.yes, with_models=not args.no_models)
+    if args.only_extras:
+        from .setup_cmd import extras
+        return extras(args.voice, args.camera)
+    return run(yes=args.yes, with_models=not args.no_models, voice=args.voice, camera=args.camera)
 
 
 async def cmd_models(args) -> int:
@@ -305,6 +308,25 @@ async def cmd_listen(args) -> int:
     return 0
 
 
+async def cmd_jarvis(args) -> int:
+    """Always listening: do things, point at things ("show me…"), draw diagrams ("draw…"), with a natural voice."""
+    from .drivers.worker import WorkerDriver
+    from .jarvis import Jarvis
+    from .live import VoiceSession, run_live
+    args.speak = True
+    async with WorkerDriver(backend="ax") as d:
+        purl, pmodel = planner_for("auto", args.fast_url, args.fast_model)
+        j = Jarvis(_agent(d, args), d, purl, pmodel)
+        reports = []
+        for path in (args.file or [None]):
+            v = VoiceSession(d, source="file" if path else "mic", path=path, hang_ms=args.hang_ms)
+            turns = await run_live(d, j, v, max_turns=args.turns, ack="")
+            reports += [t.report() for t in turns]
+        if args.out:
+            Path(args.out).write_text(json.dumps(reports, indent=1))
+    return 0
+
+
 async def cmd_play_2048(args) -> int:
     """Open 2048 in Safari and play it: by voice (moves fire on partial words), or on its own."""
     from .drivers.worker import WorkerDriver
@@ -362,6 +384,59 @@ async def cmd_diagram(args) -> int:
             for e in await ld.listen(source="file" if args.file else "mic", path=args.file, max_seconds=args.seconds):
                 print(json.dumps(e))
         print(json.dumps({"boxes": ld.graph.nodes, "arrows": ld.graph.edges}))
+    return 0
+
+
+async def cmd_camera(args) -> int:
+    """Open the camera and talk: "this is Sam", "who's here?", "what am I holding?". All on-device."""
+    from .camera import people
+    from .camera.live import run
+    from .drivers.worker import WorkerDriver
+    if not all((people.DIR / f).exists() for f in people.URLS):
+        await asyncio.to_thread(people.download)
+    video = args.file_video if args.file_video else args.device
+    async with WorkerDriver(backend="ax") as d:
+        ca = await run(d, video, voice_source="file" if args.file else "mic", voice_path=args.file,
+                       max_seconds=args.seconds, out_path=args.out_video, show=not args.no_window,
+                       speak=not args.quiet, vision_url=PLANNER_9B)
+    for e in ca.log.events:
+        print(json.dumps(e))
+    ms = sorted(ca.people.ms)
+    if ms:
+        print(json.dumps({"frames": len(ms), "frame_ms_p50": round(ms[len(ms) // 2], 1),
+                          "frame_ms_p95": round(ms[int(len(ms) * 0.95)], 1)}))
+    return 0
+
+
+async def cmd_show(args) -> int:
+    """Point at the controls that answer a question, in any app, without clicking anything."""
+    from .drivers.worker import WorkerDriver
+    from .guide import show
+    from .games.fixture import open_in
+    bundle = args.app
+    if "." not in bundle:
+        bundle = {"keynote": "com.apple.Keynote", "numbers": "com.apple.Numbers", "pages": "com.apple.Pages",
+                  "safari": "com.apple.Safari", "textedit": "com.apple.TextEdit", "garageband": "com.apple.garageband10",
+                  "imovie": "com.apple.iMovieApp", "finder": "com.apple.finder", "notes": "com.apple.Notes",
+                  "music": "com.apple.Music", "settings": "com.apple.systempreferences"}.get(bundle.lower(), bundle)
+    purl, pmodel = planner_for("9b", args.fast_url, args.fast_model)
+    async with WorkerDriver(backend="ax") as d:
+        for q in args.question:
+            print(json.dumps(await show(d, bundle, q, purl, pmodel, speak=not args.quiet, ttl_s=args.ttl)))
+            await asyncio.sleep(args.pause)
+    return 0
+
+
+async def cmd_people(args) -> int:
+    """The local face book: list who's known, or forget someone."""
+    from .camera.people import BOOK, Book
+    b = Book()
+    if args.forget:
+        print("forgot" if b.forget(args.forget) else "not known", args.forget)
+    elif args.forget_all:
+        BOOK.unlink(missing_ok=True); print("face book deleted")
+    else:
+        print(json.dumps({n: len(v) for n, v in b.people.items()}), f"({BOOK})")
     return 0
 
 
@@ -515,6 +590,9 @@ def main(argv=None) -> int:
     su = sub.add_parser("setup", help="build/install the native host and start the models (one-time)")
     su.add_argument("--yes", action="store_true", help="download missing models without asking")
     su.add_argument("--no-models", action="store_true")
+    su.add_argument("--voice", action="store_true", help="natural local voice (Kokoro-82M); needs tachyhand[voice]")
+    su.add_argument("--camera", action="store_true", help="face models for `tachyhand camera`; needs tachyhand[camera]")
+    su.add_argument("--only-extras", action="store_true", help="just the --voice/--camera downloads")
     mo = sub.add_parser("models", help="start/stop/inspect Tachyhand's own llama-server processes")
     mo.add_argument("action", choices=["up", "down", "status", "login-on", "login-off"],
                     help="login-on: start the model servers at every login (LaunchAgent)")
@@ -531,7 +609,7 @@ def main(argv=None) -> int:
                                     "(claude mcp add tachyhand -- tachyhand mcp)")
     mc.add_argument("--fast-url", default=FAST); mc.add_argument("--fast-model", default="qwen3-4b")
     mc.add_argument("--planner", choices=["auto", "4b", "9b"], default="auto")
-    for name in ("do", "listen", "record"):
+    for name in ("do", "listen", "record", "jarvis"):
         sp = sub.add_parser(name, help="record the screen while commands run" if name == "record" else None)
         if name == "do":
             sp.add_argument("goal")
@@ -574,8 +652,22 @@ def main(argv=None) -> int:
             sp.add_argument("--text", action="append", help="a sentence to draw from (repeatable) instead of speech")
             sp.add_argument("--planner", choices=["auto", "4b", "9b"], default="auto")
             sp.add_argument("--idle-s", type=float, default=2.0, help="your idle time required before the focus click")
+    cam = sub.add_parser("camera", help="who's who on camera, and what it sees: 'this is Sam', 'who's here?'")
+    cam.add_argument("--device", type=int, default=0, help="camera index (Continuity Camera works too)")
+    cam.add_argument("--file-video", help="play a video file at real time instead of the camera")
+    cam.add_argument("--file", help="feed recorded speech at real time instead of the mic")
+    cam.add_argument("--out-video", help="also write the tagged video here")
+    cam.add_argument("--no-window", action="store_true"); cam.add_argument("--quiet", action="store_true")
+    cam.add_argument("--seconds", type=float, default=600)
+    so = sub.add_parser("show", help="point at the answer on screen: tachyhand show --app keynote 'how do I add a slide?'")
+    so.add_argument("question", nargs="+"); so.add_argument("--app", required=True, help="app name or bundle id")
+    so.add_argument("--ttl", type=float, default=6.0); so.add_argument("--pause", type=float, default=6.5)
+    so.add_argument("--quiet", action="store_true")
+    so.add_argument("--fast-url", default=FAST); so.add_argument("--fast-model", default="qwen3-4b")
+    pe = sub.add_parser("people", help="the local face book: list, --forget NAME, --forget-all")
+    pe.add_argument("--forget"); pe.add_argument("--forget-all", action="store_true")
     args = p.parse_args(argv)
-    fn = {"play-2048": cmd_play_2048, "diagram": cmd_diagram, "doctor": cmd_doctor, "observe": cmd_observe, "demo": cmd_demo,
+    fn = {"jarvis": cmd_jarvis, "show": cmd_show, "camera": cmd_camera, "people": cmd_people, "play-2048": cmd_play_2048, "diagram": cmd_diagram, "doctor": cmd_doctor, "observe": cmd_observe, "demo": cmd_demo,
           "stale-demo": cmd_stale_demo, "benchmark": cmd_benchmark,
           "reaction": cmd_reaction, "tapping": cmd_tapping, "textedit": cmd_textedit,
           "do": cmd_do, "listen": cmd_listen,

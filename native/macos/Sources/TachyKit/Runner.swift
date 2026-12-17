@@ -61,6 +61,7 @@ public func runWorker(_ argv: [String]) -> Never {
     let out = Output(fd: socketPath == nil ? STDOUT_FILENO : -1)
     let dispatcher = Dispatcher(backend: backend, allow: allow, emit: out.write)
     let voice = VoiceEngine(event: dispatcher.event)
+    let overlay = MainActor.assumeIsolated { Overlay() }
     let pixel = PixelLane(event: dispatcher.event)
     let snapper = Snapshotter(event: dispatcher.event)
     let recorder = Recorder(event: dispatcher.event)
@@ -70,6 +71,9 @@ public func runWorker(_ argv: [String]) -> Never {
         "voice_start": { try voice.start($0) },
         "voice_stop": { _ in voice.stop(); return ["stopped": true] },
         "speak": { try voice.speak($0) },
+        "play_audio": { try voice.playAudio($0) },
+        "overlay": { p in try MainActor.assumeIsolated { try overlay.show(p) } },
+        "overlay_clear": { _ in MainActor.assumeIsolated { overlay.clear() }; return ["cleared": true] },
         "pixel_watch": { p in
             try pixel.watch(bundleId: try dispatcher.requireAllowed(p), fps: p["fps"] as? Double ?? 60,
                             accurate: p["accurate"] as? Bool ?? false) },

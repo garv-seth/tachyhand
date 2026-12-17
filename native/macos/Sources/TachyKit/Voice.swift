@@ -331,6 +331,29 @@ final class VoiceEngine: NSObject, AVSpeechSynthesizerDelegate, @unchecked Senda
         return ["t_ns": t, "voice": voice?.name ?? "default"]
     }
 
+    /// Play a rendered voice file (neural TTS made in Python). Same half-duplex muting as `speak`.
+    private var player: AVAudioPlayer?
+    private var playTimer: DispatchWorkItem?
+    func playAudio(_ p: [String: Any]) throws -> Any {
+        guard let path = p["path"] as? String else { throw WorkerError("bad_request", "play_audio needs path") }
+        synth.stopSpeaking(at: .immediate)
+        playTimer?.cancel(); player?.stop()
+        let pl = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+        pl.volume = Float(p["volume"] as? Double ?? 1.0)
+        lock.withLock { muted = true }
+        let t = nowNs()
+        pl.play(); player = pl
+        event("speak_started", ["t_ns": t])
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.lock.withLock { self.muted = false }
+            self.event("spoken", ["t_ns": nowNs()])
+        }
+        playTimer = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + pl.duration + 0.15, execute: w)
+        return ["t_ns": t, "duration_s": pl.duration]
+    }
+
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) {
         event("speak_started", ["t_ns": nowNs()])
     }

@@ -65,10 +65,33 @@ def models(yes: bool) -> int:
     return 0
 
 
-def run(yes: bool = False, with_models: bool = True) -> int:
+def extras(voice: bool, camera: bool) -> int:
+    """Optional local models: the natural voice (Kokoro-82M, ~350 MB) and face models (YuNet + SFace, ~40 MB)."""
+    if voice:
+        try:
+            import kokoro_onnx  # noqa: F401
+        except ImportError:
+            print("natural voice needs:  pip install 'tachyhand[voice]'"); return 1
+        from . import tts
+        tts.download()
+        print("voice    Kokoro-82M ready (set TACHYHAND_VOICE to pick another voice, e.g. am_michael)")
+    if camera:
+        try:
+            import cv2  # noqa: F401
+        except ImportError:
+            print("camera needs:  pip install 'tachyhand[camera]'"); return 1
+        from .camera import people
+        people.download()
+        print("camera   face models ready (names stay in", people.BOOK, ")")
+    return 0
+
+
+def run(yes: bool = False, with_models: bool = True, voice: bool = False, camera: bool = False) -> int:
     rc = build_host()
     if rc == 0 and with_models:
         rc = models(yes)
+    if rc == 0 and (voice or camera):
+        rc = extras(voice, camera)
     print("""
 Next: System Settings > Privacy & Security: turn on "Tachyhand" under Accessibility and Screen & System Audio
 Recording (and Microphone + Speech Recognition for voice). Then try:

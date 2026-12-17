@@ -22,10 +22,9 @@ so voice runs feed `say`-synthesized 16 kHz speech at real-time pace through the
 model and handles arbitrary visual UIs; this runtime is AX-first; its pixel lane (capture + OCR + guarded click) is new; first numbers below. The numbers above are for
 AX-addressable controls, which is exactly where the research predicted a local runtime can win.
 
-## Skydive's launch demos, locally (live, Safari)
+## Live demos: 2048 and Excalidraw (live, Safari)
 
-OpenAI showed Skydive playing **2048** by voice and on its own, and drawing an **Excalidraw** diagram while the
-presenters talked. Same tasks here, everything on this Mac:
+2048 played by voice and on its own, and an Excalidraw diagram drawn while someone talks. Everything on this Mac:
 
 | Demo | Tachyhand, this Mac | How |
 |---|---|---|
@@ -40,6 +39,30 @@ lets the 4B pick every move instead (slower and weaker; it's there to measure). 
 model; "auth service" came through as "off-service" and the 9B repaired it from context.
 
 Rerun: `tachyhand play-2048 --new`, `tachyhand play-2048 --voice`, `tachyhand diagram --text "..."` or `tachyhand diagram` (mic).
+
+## Camera: who's who (`tachyhand camera`)
+
+| | Result | Notes |
+|---|---|---|
+| Identify people after ONE enrollment photo (LFW, 60 people, 180 new photos) | **176/180 named right, 0 wrong names**, 4 "don't know" | YuNet + SFace (OpenCV zoo), cosine ≥ 0.40 |
+| Strangers given a name (100 people never enrolled) | **2/100** | an unknown face says "1 person I don't know yet" |
+| Per frame: detect + track + identify | **10.4 ms p50 / 28.4 ms p95** (720 frames, 1280×720) | identity re-checked every 3rd frame, names vote so they don't flicker |
+| "This is Maya." → tagged | **~270 ms after the speech ends** (tag itself < 1 ms); spoken "Hi Maya." ~0.5 s after | live host, speech file at real time |
+| "What do you see?" | ~1–2 s (9B vision) | faces are pixelated before the vision model sees the frame: it can't name strangers, only names you gave it |
+
+No camera is attached to this Mac, so these runs feed a video file at real-time pace through the same pipeline.
+Face data stays in one local file (`tachyhand people`, `--forget NAME`, `--forget-all`).
+
+## "Show me" (`tachyhand show`, overlay; nothing is clicked)
+
+System Settings, 5 how-to questions: **4/5 pointed at the right control** (dark mode, Bluetooth, text size,
+storage; the miss: "Wallpaper" was scrolled out of view). Question → ring on screen **1.2–2.0 s** (9B picks from
+the numbered accessibility controls; the overlay is native Core Animation).
+
+## Natural voice (Kokoro-82M, local)
+
+Short replies render in **0.2–0.4 s**, long ones ~8× faster than real time; played by the host with the mic muted
+(half duplex). Falls back to the system voice when not installed.
 
 ## Voice → action (end of speech → …), live, `tachyhand listen --speak`
 | spoken command | heard (committed) | commit | first action | done | result |

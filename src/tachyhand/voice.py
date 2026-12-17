@@ -9,6 +9,7 @@ command (prompt prefix caching), so prefill is mostly done by the time they stop
 from __future__ import annotations
 
 import asyncio
+import os
 from dataclasses import dataclass
 from typing import Awaitable, Callable
 
@@ -112,5 +113,16 @@ async def listen_once(d: WorkerDriver, source: str = "mic", path: str | None = N
 
 
 async def say(d: WorkerDriver, text: str) -> None:
-    """Non-blocking spoken feedback (half duplex: the mic ignores our own voice)."""
+    """Non-blocking spoken feedback (half duplex: the mic ignores our own voice).
+
+    Uses the local neural voice when it's installed (rendered off the event loop, ~0.1 s for a short line),
+    else the system voice."""
+    from . import tts
+    if tts.installed() and os.environ.get("TACHYHAND_SYSTEM_VOICE") != "1":
+        try:
+            path = await asyncio.to_thread(tts.render_tmp, text)
+            await d.call("play_audio", path=path)
+            return
+        except Exception:
+            pass
     await d.call("speak", text=text)

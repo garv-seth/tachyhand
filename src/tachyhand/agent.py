@@ -496,7 +496,8 @@ class Agent:
     async def say(self, text: str) -> None:
         if self.speak and text:
             try:
-                await self.d.call("speak", text=text)
+                from .voice import say
+                await say(self.d, text)
             except Exception:
                 pass
 

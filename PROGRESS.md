@@ -18,6 +18,8 @@
 - Live UI needs an unlocked session (a locked Mac exposes no windows to AX).
 
 ## Released
+- v0.6.0: `jarvis` (one voice for everything), `camera` (who's who, on-device face tags; vision never sees faces),
+  `show` (native overlay points at the answer), natural local voice (Kokoro-82M), `setup --voice --camera`.
 - v0.5.0: Skydive's launch demos locally: `play-2048` (voice + solver, won live in 894 moves / 159 s), `diagram`
   (speech → Excalidraw), MCP `diagram` tool, native `paste` (restores your clipboard) and ⇧digit view keys.
 - v0.4.0: pointing on canvases, multi-app chains, MCP server, private screen recording, CI + PyPI workflows.
