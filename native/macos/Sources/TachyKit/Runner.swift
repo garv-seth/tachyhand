@@ -81,6 +81,7 @@ public func runWorker(_ argv: [String]) -> Never {
         "pixel_observe": { _ in try pixel.observe() },
         "pixel_click": { try pixel.click($0) },
         "point_click": { p in try pixel.pointClick(bundle: try dispatcher.requireAllowed(p), p) },
+        "window_set": { p in try Arrange.window(bundle: try dispatcher.requireAllowed(p), p) },
         "record_start": { try recorder.start($0) },
         "record_stop": { _ in recorder.stop() },
         "snapshot": { p in try snapper.snap(bundle: try dispatcher.requireAllowed(p), p) },

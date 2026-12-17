@@ -9,6 +9,8 @@ final class Recorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegate {
     private var output: SCRecordingOutput?
     private var url: URL?
     private var started: UInt64 = 0
+    private var starting = false
+    private var stopRequested = false
     private let event: (String, [String: Any]) -> Void
 
     init(event: @escaping (String, [String: Any]) -> Void) { self.event = event }
@@ -20,7 +22,7 @@ final class Recorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegate {
 
     func start(_ p: [String: Any]) throws -> Any {
         guard CGPreflightScreenCaptureAccess() else { throw WorkerError("permission", "Screen Recording not granted") }
-        guard stream == nil else { throw WorkerError("busy", "already recording") }
+        guard stream == nil, !starting else { throw WorkerError("busy", "already recording") }
         let raw = (p["name"] as? String) ?? "recording"
         let name = String(raw.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || "-_".unicodeScalars.contains($0) }
                           .map(Character.init).prefix(60))
@@ -32,7 +34,10 @@ final class Recorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegate {
         let maxWidth = max(640, min(p["max_width"] as? Double ?? 1920, 3840))
         url = file
         let keepApps = (p["keep"] as? [String]) ?? []
+        let pad = max(0, min(p["pad"] as? Double ?? 24, 600))
+        starting = true; stopRequested = false
         Task.detached { [self] in
+            defer { self.starting = false }
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first
@@ -50,7 +55,7 @@ final class Recorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegate {
                     let wins = content.windows.filter { $0.windowLayer == 0 && $0.isOnScreen
                         && keep.contains($0.owningApplication?.bundleIdentifier ?? "") }
                     if let first = wins.first {
-                        let u = wins.dropFirst().reduce(first.frame) { $0.union($1.frame) }.insetBy(dx: -24, dy: -24)
+                        let u = wins.dropFirst().reduce(first.frame) { $0.union($1.frame) }.insetBy(dx: -pad, dy: -pad)
                         area = u.intersection(display.frame).offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
                     }
                     cfg.sourceRect = area
@@ -69,6 +74,9 @@ final class Recorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegate {
                 try s.addRecordingOutput(out)
                 try await s.startCapture()
                 self.stream = s; self.output = out; self.started = nowNs()
+                if self.stopRequested {   // a stop arrived while the capture was still starting
+                    self.stopRequested = false; _ = self.stop(); return
+                }
                 self.event("record", ["state": "started", "file": file.lastPathComponent,
                                       "width": cfg.width, "height": cfg.height])
             } catch {
@@ -80,7 +88,10 @@ final class Recorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegate {
     }
 
     func stop() -> Any {
-        guard let s = stream else { return ["stopped": false] }
+        guard let s = stream else {
+            if starting { stopRequested = true; return ["stopping": true, "deferred": true] }
+            return ["stopped": false]
+        }
         let secs = Double(nowNs() - started) / 1e9
         stream = nil
         Task.detached { [self] in

@@ -2,7 +2,14 @@
 
 Talk to your Mac and watch it act. Tachyhand is a local, voice-first, low-latency computer-use
 runtime for macOS: on-device speech in, verified UI actions out, with a small local model deciding
-fast and a validator between every decision and the screen.
+fast and a validator between every decision and the screen. Nothing leaves your Mac.
+
+```
+pip install tachyhand
+```
+
+**[Watch the 60-second launch film](https://github.com/garv-seth/tachyhand/releases/download/v0.4.0/tachyhand-launch.mp4)**
+(every clip real time; numbers from the logs).
 
 ```
 "Calculator, compute 12 times 9"        speech ends ──► 306 ms first action ──► 416 ms "108" (spoken)

@@ -13,7 +13,7 @@ import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..drivers.worker import SUPPORT, WorkerDriver
+from ..drivers.worker import SUPPORT, WorkerDriver, shared
 from ..models.openai_compatible import OpenAICompatible
 from ..policy.cache import ActionCache
 from ..policy.validator import Policy, Rejected, validate
@@ -101,11 +101,11 @@ async def fresh_lab(rounds: int, mode: str = "ax") -> None:
     await asyncio.sleep(0.3)
 
 
-async def run_reaction(rounds: int = 20, model: OpenAICompatible | None = None) -> ReactionReport:
+async def run_reaction(rounds: int = 20, model: OpenAICompatible | None = None, driver=None) -> ReactionReport:
     rep = ReactionReport(rounds=rounds)
     await fresh_lab(rounds)
     offset = LOG.stat().st_size if LOG.exists() else 0
-    async with WorkerDriver(backend="ax") as d:
+    async with shared(driver) as d:
         await d.launch(LAB)
         await d.subscribe(LAB)
         obs, start = await wait_for_candidate(d, LAB, "Start")
@@ -181,12 +181,12 @@ class TapReport:
                 "app_clicks_per_min": round((self.app_taps - 1) / (self.app_span_ms / 60000), 1) if self.app_taps > 1 else None}
 
 
-async def run_tapping(presses: int = 100, model: OpenAICompatible | None = None) -> TapReport:
+async def run_tapping(presses: int = 100, model: OpenAICompatible | None = None, driver=None) -> TapReport:
     """Each press: observe live tree -> decide -> act -> verify counter incremented."""
     await fresh_lab(0)
     offset = LOG.stat().st_size if LOG.exists() else 0
     verified = 0
-    async with WorkerDriver(backend="ax") as d:
+    async with shared(driver) as d:
         await d.launch(LAB)
         await d.subscribe(LAB)
         await wait_for_candidate(d, LAB, "Tap")

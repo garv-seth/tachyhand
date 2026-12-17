@@ -237,10 +237,17 @@ class WorkerDriver:
                                min_user_idle_s=min_user_idle_s)
 
     async def record_start(self, name: str, fps: int = 30, max_width: int = 1920,
-                           keep: list[str] | None = None) -> dict:
+                           keep: list[str] | None = None, pad: float = 24) -> dict:
         """Record the main display to ~/Library/Application Support/Tachyhand/recordings/<name>.mov.
         keep: bundle ids to show; everything else is left out and the frame is cropped to their windows."""
-        return await self.call("record_start", name=name, fps=fps, max_width=max_width, keep=keep or [])
+        return await self.call("record_start", name=name, fps=fps, max_width=max_width, keep=keep or [], pad=pad)
+
+    async def window_set(self, bundle_id: str, x: float | None = None, y: float | None = None,
+                         w: float | None = None, h: float | None = None, raise_: bool = True,
+                         minimize_others: bool = False) -> dict:
+        """Move/resize an allowlisted app's main window through Accessibility; returns its frame."""
+        params = {k: v for k, v in dict(x=x, y=y, w=w, h=h).items() if v is not None}
+        return await self.call("window_set", bundle_id=bundle_id, raise_=raise_, minimize_others=minimize_others, **params)
 
     async def record_stop(self) -> dict:
         return await self.call("record_stop")
@@ -266,3 +273,14 @@ class WorkerDriver:
                 if self.last_event_gen == seen:
                     break
         return first["t_ns"]
+
+
+class _Borrowed:
+    def __init__(self, d): self.d = d
+    async def __aenter__(self): return self.d
+    async def __aexit__(self, *exc): return False
+
+
+def shared(d: "WorkerDriver | None" = None, backend: str = "ax"):
+    """`async with shared(d) as d:` reuses an open driver (the host serves one client at a time) or opens one."""
+    return _Borrowed(d) if d is not None else WorkerDriver(backend=backend)
