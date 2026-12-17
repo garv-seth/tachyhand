@@ -380,3 +380,16 @@ def test_pointing_helpers():
         {"id": "x", "role": "AXButton", "subrole": "AXCloseButton", "frame": [8, 4, 14, 14]}],
         "candidates": [{"id": "x", "op": "press", "role": "AXButton", "name": "close button"}]})
     assert vision.is_canvas(canvas)
+
+
+def test_mcp_protocol():
+    import asyncio
+    from tachyhand.mcp_server import Server
+    s = Server("http://127.0.0.1:1/v1", "x")
+    run = lambda m: asyncio.run(s.handle(m))
+    init = run({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}})
+    assert init["result"]["serverInfo"]["name"] == "tachyhand" and "tools" in init["result"]["capabilities"]
+    assert run({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+    names = [t["name"] for t in run({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]]
+    assert names == ["do", "observe", "look"]
+    assert run({"jsonrpc": "2.0", "id": 3, "method": "nope"})["error"]["code"] == -32601

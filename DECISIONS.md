@@ -136,3 +136,24 @@
   from 16/24 to 24/24.
 - Small windows on 1x displays are upscaled to ~1000 px and tags sit outside the boxes; at 768 px the model
   sometimes read a neighbour's number.
+
+### D26. Pointing, only where nothing can be named
+- A canvas has no control to box, so the 9B returns a point (Qwen-VL grounding, 0-1000 grid) on a 640 px still and
+  the worker clicks there. It runs only after labels, OCR text and boxes have all failed, and only for requests the
+  validator rates harmless: a pixel has no name to check, so "delete…" never reaches it.
+- The click is guarded natively: the window must be exactly where it was in the still, the point uncovered by
+  other windows, and nobody using the mouse or keyboard in the last 2 s; the cursor is put back.
+
+### D27. Chains: one part per app
+- "…in Calculator, then write the result in TextEdit" is split on the user's own words into one part per named app
+  (or intent), run in order; "it"/"the result" in a later part becomes the earlier result, quoted as data.
+- A part that is not done stops the chain. Typing into a document appends (never replaces), as writing always did.
+
+### D28. Recording is private by default
+- `tachyhand record` shows only the apps the commands use: every other app (its windows, Finder's desktop icons,
+  notification banners) is excluded by ScreenCaptureKit and the frame is cropped to the kept windows. A first
+  full-screen test showed how much a demo would otherwise leak.
+
+### D29. MCP server
+- `tachyhand mcp` (stdio, no dependencies) exposes do / observe / look, so coding agents can use the Mac through the
+  same validator; needs_review is returned, never approved, over MCP.

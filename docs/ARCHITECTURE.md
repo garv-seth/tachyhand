@@ -25,6 +25,7 @@ can widen it.
 | `TachyKit/AXBackend.swift` | live AX tree: one walk, then incremental updates from AX notifications; menu bar never walked |
 | `TachyKit/Pixel.swift` | ScreenCaptureKit window stream → 48×32 grid diff → Vision OCR (fast, then accurate on changed regions) → guarded click |
 | `TachyKit/Snapshot.swift` | one ScreenCaptureKit window still, upscaled to ~1000 px if small, numbered boxes drawn on it (vision rung) |
+| `TachyKit/Record.swift` | screen recording to .mov; keeps only chosen apps and crops to their windows |
 | `TachyKit/Keys.swift` | per-process keystrokes from a fixed safe set; `type_text` (one line of real key events, for web fields that ignore AX values) |
 | `TachyKit/Voice.swift` | VAD + SpeechAnalyzer, a fresh analyzer per utterance with forced finalize; TTS |
 | `TachyKit/Runner.swift` | socket server and extension commands |
@@ -50,6 +51,9 @@ A command climbs a ladder and stops at the first rung that can answer it:
 4b. **Vision** (`vision.py`) — when no label fits and the window has unlabeled controls: re-walk the tree, box
    every pressable control on a window still, the 9B replies `N: what it is`; the control must still be in that box
    before it is pressed through AX. Window chrome is left out unless the request is about the window.
+4c. **Pointing** — no box fits (a canvas): the 9B points on a 640 px still; `point_click` checks the window
+   hasn't moved, the point isn't covered and nobody is using the mouse, then clicks. Harmless requests only.
+4d. **Chains** (`chain.py`) — a command naming several apps runs one part per app, carrying the earlier result.
 5. **Validator** (`policy/validator.py`) — allowlisted app, offered control, and consequential actions
    (send, delete, buy, quit, restart, reset, …) held for the user.
 6. **Act → settle → re-observe**; the planner sees the new screen and continues or finishes. Typed text is read

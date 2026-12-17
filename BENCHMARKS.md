@@ -69,6 +69,27 @@ The other seed-11 miss: "go to the home screen" made the planner propose closing
 approval. Before the stale-frame fix the same fixture scored 16/24 with 8 wrong clicks (boxes drawn where the
 buttons used to be). Window still: ~50 ms; 9B pick: 0.45-0.7 s.
 
+## Free-form canvas (`tachyhand shapes`), live, pointing rung
+Eight shapes drawn as pixels on a 640×420 canvas that opts out of Accessibility entirely (like a map, a drawing or
+a game board), reshuffled after every click; the app logs which shape each click hit. "click the yellow star",
+"tap the blue square"… The 9B points on a 640 px still (0-1000 grid); a guarded click lands there (window unmoved,
+point uncovered, nobody using the mouse).
+
+| seed | correct | wrong clicks | done p50 / max |
+|---|---|---|---|
+| 7 | 24/24 | 0 | 1.17 s / 2.15 s |
+| 11 | 24/24 | 0 | 1.25 s / 2.25 s |
+
+Fixes found on the way: a macOS 27 title-bar control ("Window sharing") was boxed as if it were part of the app;
+OCR of the window title ("ReacI") and of shape edges ("кeacI") was offered as a drawn button. Pointing at 640 px is as
+accurate as at 1000 px and takes half the prefill; the point fits in 20 output tokens (one per digit).
+
+## Across apps (chains), live
+| command | result | total |
+|---|---|---|
+| "In Calculator compute 12 times 9, then write the result in TextEdit" | 108 appended to the document | 2.7 s |
+| "What does laconic mean? Then write it in TextEdit" | definition appended | 0.7-2.9 s |
+
 ## Pixel lane in a real web engine (`tachyhand web-canvas`), live
 A WebKit page whose toolbar buttons are `<canvas>` pixels (no AX), reshuffled 150 ms after every click. Each trial:
 `agent.run("In ReactionLab, press <label>")`; the page itself reports what was clicked.

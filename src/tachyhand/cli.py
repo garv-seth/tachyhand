@@ -336,14 +336,29 @@ async def cmd_shapes(args) -> int:
     return 0
 
 
+async def cmd_mcp(args) -> int:
+    from .mcp_server import serve
+    return await serve(args.fast_url, args.fast_model, args.planner)
+
+
 async def cmd_record(args) -> int:
     """Record the screen while a command runs (or for --seconds), for demos and audits."""
     async with WorkerDriver(backend="ax") as d:
-        await d.record_start(args.name, fps=args.fps)
+        ag = _agent(d, args)
+        keep: list[str] = []
+        if not args.full_screen:      # private by default: only the apps the commands use are in the picture
+            from .agent import APPS, INTENTS
+            from .chain import app_of
+            keep = sorted({a for c in args.command if (a := app_of(c, APPS, INTENTS) or ag.route(c))})
+            for a in keep:
+                await d.launch(a)
+            if not keep:
+                print("nothing to show: name an app in the command, or pass --full-screen", file=sys.stderr)
+                return 2
+        await d.record_start(args.name, fps=args.fps, keep=keep)
         await asyncio.sleep(0.8)
         try:
             if args.command:
-                ag = _agent(d, args)
                 for c in args.command:
                     r = await ag.run(c)
                     print(f"{c!r}: {r.status} {r.summary or r.detail or ''}"[:300])
@@ -379,8 +394,10 @@ async def cmd_real_apps(args) -> int:
             for r in out["results"]:
                 if not str(r.get("seen", "")).startswith("answer:"):
                     r["seen"] = "(screen text omitted)"
-            r["steps"] = [x.replace(str(Path.home()), "~") for x in r["steps"]]
-        Path(args.out).write_text(json.dumps(out, indent=2))
+        text = json.dumps(out, indent=2)
+        if not args.keep_screen_text:
+            text = text.replace(str(Path.home()), "~")          # every field, not just the steps
+        Path(args.out).write_text(text)
     return 0
 
 
@@ -450,6 +467,10 @@ def main(argv=None) -> int:
     sh = sub.add_parser("shapes", help="agent clicks shapes on a free-form canvas with no controls (pointing rung)")
     sh.add_argument("--n", type=int, default=24); sh.add_argument("--seed", type=int, default=7)
     sh.add_argument("--planner", choices=["auto", "4b", "9b"], default="auto"); sh.add_argument("--out", default="")
+    mc = sub.add_parser("mcp", help="MCP server on stdio for Claude Code, Codex, Cursor… "
+                                    "(claude mcp add tachyhand -- tachyhand mcp)")
+    mc.add_argument("--fast-url", default=FAST); mc.add_argument("--fast-model", default="qwen3-4b")
+    mc.add_argument("--planner", choices=["auto", "4b", "9b"], default="auto")
     for name in ("do", "listen", "record"):
         sp = sub.add_parser(name, help="record the screen while commands run" if name == "record" else None)
         if name == "do":
@@ -460,6 +481,8 @@ def main(argv=None) -> int:
             sp.add_argument("--seconds", type=float, default=10, help="length when no command is given")
             sp.add_argument("--pause", type=float, default=1.5, help="seconds between commands")
             sp.add_argument("--fps", type=int, default=30)
+            sp.add_argument("--full-screen", action="store_true",
+                            help="record everything on screen (default: only the apps the commands use)")
         else:
             sp.add_argument("--file", action="append", help="feed a recorded command at real time instead of the mic")
             sp.add_argument("--turns", type=int, default=1000); sp.add_argument("--hang-ms", type=float, default=200)
@@ -477,7 +500,7 @@ def main(argv=None) -> int:
           "reaction": cmd_reaction, "tapping": cmd_tapping, "textedit": cmd_textedit,
           "do": cmd_do, "listen": cmd_listen,
           "pixel-reaction": cmd_pixel_reaction,
-          "web-canvas": cmd_web_canvas, "icons": cmd_icons, "shapes": cmd_shapes, "record": cmd_record,
+          "web-canvas": cmd_web_canvas, "icons": cmd_icons, "shapes": cmd_shapes, "record": cmd_record, "mcp": cmd_mcp,
           "real-apps": cmd_real_apps, "models": cmd_models, "setup": cmd_setup}[args.cmd]
     try:
         return asyncio.run(fn(args))

@@ -31,16 +31,33 @@ final class Recorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegate {
         let fps = max(10, min(p["fps"] as? Double ?? 30, 60))
         let maxWidth = max(640, min(p["max_width"] as? Double ?? 1920, 3840))
         url = file
+        let keepApps = (p["keep"] as? [String]) ?? []
         Task.detached { [self] in
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first
                 else { throw WorkerError("no_display", "no display") }
-                let filter = await MainActor.run { SCContentFilter(display: display, excludingWindows: []) }
+                // Privacy: with `keep`, every other running app is left out of the picture (their windows,
+                // Finder's desktop icons, notification banners), and the frame is cropped to the kept apps' windows.
+                let keep = Set(keepApps)
+                let drop = keep.isEmpty ? [] : content.applications.filter { !keep.contains($0.bundleIdentifier) }
+                let filter = await MainActor.run {
+                    SCContentFilter(display: display, excludingApplications: drop, exceptingWindows: [])
+                }
                 let cfg = SCStreamConfiguration()
-                let scale = min(1.0, maxWidth / Double(display.width))
-                cfg.width = Int(Double(display.width) * scale) & ~1
-                cfg.height = Int(Double(display.height) * scale) & ~1
+                var area = CGRect(x: 0, y: 0, width: display.width, height: display.height)
+                if !keep.isEmpty {
+                    let wins = content.windows.filter { $0.windowLayer == 0 && $0.isOnScreen
+                        && keep.contains($0.owningApplication?.bundleIdentifier ?? "") }
+                    if let first = wins.first {
+                        let u = wins.dropFirst().reduce(first.frame) { $0.union($1.frame) }.insetBy(dx: -24, dy: -24)
+                        area = u.intersection(display.frame).offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+                    }
+                    cfg.sourceRect = area
+                }
+                let scale = min(2.0, maxWidth / Double(area.width))
+                cfg.width = Int(Double(area.width) * scale) & ~1
+                cfg.height = Int(Double(area.height) * scale) & ~1
                 cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
                 cfg.showsCursor = true
                 let s = SCStream(filter: filter, configuration: cfg, delegate: self)

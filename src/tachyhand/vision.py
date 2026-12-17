@@ -51,6 +51,13 @@ _CHROME = {"AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenBut
 _CHROME_ASK = re.compile(r"\b(close|minimi[sz]e|zoom|full ?screen|window)\b", re.I)
 
 
+_CHROME_NAMES = {"window sharing"}       # title-bar control macOS adds to every window
+
+
+def _is_chrome(n, c) -> bool:
+    return n.subrole in _CHROME or (c.name or "").strip().lower() in _CHROME_NAMES
+
+
 def marks_for(obs: Observation, goal: str = "", limit: int = 60) -> list[tuple[object, list[float], str]]:
     """(candidate, [x, y, w, h], accessible name) for each pressable/settable control with a visible frame.
 
@@ -68,8 +75,8 @@ def marks_for(obs: Observation, goal: str = "", limit: int = 60) -> list[tuple[o
         f = n.frame if n else None
         if not f or f[2] < 6 or f[3] < 6:
             continue
-        if n.subrole in _CHROME and not _CHROME_ASK.search(goal):
-            continue    # traffic-light buttons: never what "compose" or "open settings" means
+        if _is_chrome(n, c) and not _CHROME_ASK.search(goal):
+            continue    # title-bar controls: never what "compose" or "open settings" means
         if win and (f[2] * f[3] > 0.35 * win[2] * win[3] or f[0] + f[2] < win[0] or f[0] > win[0] + win[2]
                     or f[1] + f[3] < win[1] or f[1] > win[1] + win[3]):
             continue
@@ -107,7 +114,7 @@ def is_canvas(obs: Observation) -> bool:
     if not any(n.role == "AXWindow" for n in obs.nodes):
         return False
     return not any(c.op in (Op.PRESS, Op.SET_VALUE) and nodes.get(c.id) is not None
-                   and nodes[c.id].subrole not in _CHROME for c in obs.candidates)
+                   and not _is_chrome(nodes[c.id], c) for c in obs.candidates)
 
 
 def parse_pick(text: str, n: int) -> tuple[int, str] | None:
@@ -139,6 +146,12 @@ def parse_point(text: str) -> tuple[float, float, str] | None:
     if label.lower() == "none":
         return None
     return x, y, label
+
+
+def target_words(request: str) -> str:
+    """'click on the yellow star' -> 'yellow star' (for logs and the risk check when the model gives no label)."""
+    return re.sub(r"^(?:please\s+)?(?:click|tap|press|hit|select|choose|pick)(?:\s+on)?\s+(?:the\s+)?", "",
+                  request.strip(), flags=re.I).strip(" .")[:60]
 
 
 def to_screen(x: float, y: float, snap: dict, space: str = POINT_SPACE) -> tuple[float, float] | None:

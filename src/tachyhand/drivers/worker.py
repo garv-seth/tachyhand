@@ -236,9 +236,11 @@ class WorkerDriver:
         return await self.call("point_click", bundle_id=bundle_id, x=x, y=y, window=window,
                                min_user_idle_s=min_user_idle_s)
 
-    async def record_start(self, name: str, fps: int = 30, max_width: int = 1920) -> dict:
-        """Record the main display to ~/Library/Application Support/Tachyhand/recordings/<name>.mov."""
-        return await self.call("record_start", name=name, fps=fps, max_width=max_width)
+    async def record_start(self, name: str, fps: int = 30, max_width: int = 1920,
+                           keep: list[str] | None = None) -> dict:
+        """Record the main display to ~/Library/Application Support/Tachyhand/recordings/<name>.mov.
+        keep: bundle ids to show; everything else is left out and the frame is cropped to their windows."""
+        return await self.call("record_start", name=name, fps=fps, max_width=max_width, keep=keep or [])
 
     async def record_stop(self) -> dict:
         return await self.call("record_stop")

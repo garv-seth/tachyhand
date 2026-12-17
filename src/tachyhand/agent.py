@@ -288,6 +288,11 @@ _PRESS = re.compile(r"^(?:please )?(?:press|click|tap|hit|push)(?: on)? (?:the )
                     r"(?: (?:as soon as|when|once) (?:it|that) (?:appears|shows up|is visible|becomes visible))?$")
 
 
+def _mixed_script(text: str) -> bool:
+    """OCR noise from shapes and edges: Latin letters mixed with Cyrillic/Greek in one word ('кeacI')."""
+    return any(re.search(r"[A-Za-z]", w) and re.search(r"[\u0370-\u03ff\u0400-\u04ff]", w) for w in text.split())
+
+
 def strip_app_prefix(goal: str) -> str:
     """'In ReactionLab, archive this' -> 'archive this'."""
     app_rx = "|".join(re.escape(n) for n in sorted(APPS, key=len, reverse=True))
@@ -442,19 +447,20 @@ class Agent:
             return "none"
         t0 = now_ns()
         try:
-            snap = await self.d.snapshot(app, [], max_width=1280)
+            snap = await self.d.snapshot(app, [], max_width=640)     # pointing is as accurate at 640 px, 2x faster
         except Exception as e:
             r.detail = (r.detail + "; " if r.detail else "") + f"vision unavailable ({e})"
             return "none"
+        # 20 tokens hold (one token per digit) '{"point_2d": [x, y]'; the label that follows is optional (the request names the target)
         out = await asyncio.to_thread(_chat, self.planner_url, self.planner_model,
                                       vision.image_message(vision.POINT_SYS, f"Request: {strip_app_prefix(goal)}",
-                                                           snap["jpeg_b64"]), 40, dict(self.planner_extra or {}))
+                                                           snap["jpeg_b64"]), 20, dict(self.planner_extra or {}))
         pt = vision.parse_point(out)
         sc = vision.to_screen(pt[0], pt[1], snap) if pt else None
         if sc is None:
             r.detail = (r.detail + "; " if r.detail else "") + "vision could not find it on screen"
             return "none"
-        label = pt[2] or "that spot"
+        label = pt[2] or vision.target_words(strip_app_prefix(goal)) or "that spot"
         if classify(label) is not Risk.LOW:
             r.status, r.detail = "needs_review", f"'{label}' needs your confirmation"
             await self.say(f"{label} needs your OK.")
@@ -566,11 +572,15 @@ class Agent:
         known |= {norm(n.title) for n in obs.nodes if getattr(n, "title", None)}
         known |= {norm(APP_NAMES.get(app, ""))}
         out, seen = [], set()
+        win = o.get("window") or {}
         for c in o.get("candidates", []):
             name = c["name"].strip()
+            rc = c.get("rect") or {}
+            if win and rc and rc.get("y", 1e9) + rc.get("h", 0) <= win.get("y", 0) + 28:
+                continue          # the title bar: the window's own title, never a drawn button
             k = norm(name)
             if (len(k) < 2 or not re.search(r"[a-z]", k) or len(name) > 24 or len(name.split()) > 3
-                    or k in known or k in seen):
+                    or k in known or k in seen or _mixed_script(name)):
                 continue
             seen.add(k); out.append((c["id"], name, bool(c.get("boxed"))))
         boxed = [(i, n) for i, n, b in out if b]
@@ -853,9 +863,9 @@ class Agent:
                     # Labels ran out: the control is probably an icon. Look at the window instead.
                     vision_tried, self._want_vision = True, False
                     r.plans += 1
-                    res = await self.look(r, goal, app, obs, done)
-                    if res == "none" and not vision.marks_for(obs, goal):
-                        res = await self.point(r, goal, app)      # nothing to box: a canvas
+                    res = "none" if vision.is_canvas(obs) else await self.look(r, goal, app, obs, done)
+                    if res == "none":
+                        res = await self.point(r, goal, app)      # no box fits: point at the spot (canvases)
                     if res == "stop":
                         return r
                     if res == "acted" and len(r.steps) == 1 and not self.needs_depth(goal) and not is_question(goal):
@@ -1009,6 +1019,11 @@ class Agent:
                             continue
                     log = StepLog(step=line, target=c.name or c.id, how=how, ms_decide=(now_ns() - t0) / 1e6)
                     value = a if kind == "type" else ("" if kind == "write" else None)
+                    if kind == "type" and c.role == "AXTextArea":
+                        # A document: never replace what is already there (same rule as `write`); append a paragraph.
+                        cur = obs.node(c.id)
+                        if cur is not None and isinstance(cur.value, str) and cur.value.strip():
+                            value = cur.value.rstrip() + "\n\n" + a
                     act = Action(obs.generation, c.id, c.op, value=value, source=how)
                     try:
                         validate(act, obs, self.policy)

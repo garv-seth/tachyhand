@@ -36,9 +36,10 @@ Two safety findings came out of the same work:
   Tachyhand draws numbered boxes over the window's controls and the 9B picks one by what it depicts; the press still
   goes through AX and the validator (a nameless trash icon is held for approval). Questions whose answer is only in
   a picture fall back to the screenshot. Measured on unlabeled icon buttons: 48/48 named, 46/48 described (two seeds), 0 unsafe
-  clicks. Still open: free-form canvases (drawing apps, maps) where there is no control to box, and dense charts.
-- **Open-ended, long tasks.** Multi-app workflows with judgment calls ("file last month's receipts") need a
-  frontier planner. Tachyhand can use one (`--deep`), but locally it is strongest on short commands.
+  clicks. Free-form canvases with no controls at all are handled by pointing (48/48 on the shapes fixture).
+  Still open: dense charts and fine-grained drags (drawing, sliders on canvases).
+- **Open-ended, long tasks (narrowed in v0.4).** Commands spanning apps run as chains with the result carried
+  forward; truly open-ended work ("file last month's receipts") still wants a frontier planner.
 - **Coverage.** Every app quirk we fixed is one a frontier model already knew. The structure has to grow app by app.
 
 Where Tachyhand is ahead: everything runs on the Mac (no screen, audio or transcript leaves it), no hourly caps,

@@ -18,22 +18,21 @@
 - Live UI needs an unlocked session (a locked Mac exposes no windows to AX).
 
 ## Released
+- v0.4.0: pointing on canvases, multi-app chains, MCP server, private screen recording, CI + PyPI workflows.
 - v0.3.0: vision rung (set-of-marks on window stills, read by the 9B's own projector), vision answers, icons benchmark.
 - v0.2.0: answer step, typed-keystroke fallback, two-model vote, intent routing, Finder/About links.
 - v0.1.0 (GitHub release, private repo): wheel + sdist, `scripts/install.sh`, `tachyhand models up|down|status`.
 
 ## To finish by hand
-- CI and PyPI: `scripts/ci.yml.pending` and `scripts/release.yml.pending` are ready; GitHub refuses workflow files
-  until the CLI login has the `workflow` scope (`gh auth refresh -s workflow`). Then move both into
-  `.github/workflows/`. PyPI: add a pending trusted publisher (project tachyhand, workflow release.yml,
-  environment pypi) at pypi.org/manage/account/publishing, then push a `v*` tag.
+- PyPI: a pending trusted publisher (project tachyhand, workflow release.yml, environment pypi) at
+  pypi.org/manage/account/publishing; then every `v*` tag publishes.
 
 ## Next (highest value first)
 1. Vision beyond the fixture: icon-only toolbars in third-party apps; free-form canvases (maps, drawing).
 2. Mic input on real hardware (no microphone on this Mac mini today).
 3. More deterministic rungs from planner failures; a dedicated mid-size planner if the owner approves the download.
 4. Task suite mirroring Skydive demos (Calendar, Mail compose-without-send, Finder) with consequential-action review.
-5. Integration as a tool for other agents (MCP) (`start_session / execute / interrupt / observe`).
+5. A signed .app / DMG for people who don't use the terminal; an on-screen HUD showing what it heard and did.
 
 ## Resume
 ```bash
