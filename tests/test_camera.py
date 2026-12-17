@@ -1,4 +1,6 @@
-import numpy as np
+import pytest
+
+np = pytest.importorskip("numpy")      # camera extra; CI runs the core install
 
 from tachyhand.camera.people import Book, Face, parse, who_line
 
