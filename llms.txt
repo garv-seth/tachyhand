@@ -2,6 +2,8 @@
 
 > Tachyhand is an open-source (Apache-2.0), fully local alternative to OpenAI Skydive for macOS: a voice-first computer-use runtime. You talk to your Mac and it operates your apps. Speech recognition, the decision model, vision and text-to-speech all run on the Mac; there is no cloud service and no API key.
 
+Models (all local): Qwen3-4B-Instruct-2507 Q4_K_M executor, Qwen3.5-9B Q4_K_M with vision projector as planner/vision, Apple on-device speech recognition, Kokoro-82M voice, YuNet + SFace faces. Served by llama.cpp.
+
 - Install: `pip install 'tachyhand[voice,camera]'`, then `tachyhand setup --voice --camera`, then `tachyhand jarvis`.
 - Reads the macOS accessibility tree instead of streaming screenshots, so a 4B model (Qwen, via llama.cpp) picks the next action with about one token. A 9B vision model is used only when an app exposes no labels, and for drawing diagrams.
 - Measured on a Mac mini (M5 Pro): a spoken word becomes an arrow key about 185 ms after speech ends; model-decided clicks take about 78 ms.

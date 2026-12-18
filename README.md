@@ -20,6 +20,18 @@ tachyhand jarvis
 - **"Show me how…"** rings the right button in any app, and clicks nothing.
 - **Any MCP client** (Claude Code, Codex, Cursor) can drive it: `claude mcp add tachyhand -- tachyhand mcp`.
 
+**The models**, all local, all downloaded by `tachyhand setup`:
+
+| Job | Model | Size on disk |
+|---|---|---|
+| Picks each click/key (executor) | Qwen3-4B-Instruct-2507, Q4_K_M (`qwen3:4b-instruct`) on llama.cpp | 2.5 GB |
+| Plans steps, reads icons, draws diagrams | Qwen3.5-9B, Q4_K_M + vision projector (`qwen3.5:9b-q4_K_M`) on llama.cpp | 5.6 + 0.9 GB |
+| Hears you | Apple on-device speech (SpeechAnalyzer / SFSpeechRecognizer, on-device only) | built into macOS |
+| Talks back | Kokoro-82M (ONNX), voice `af_heart` | 0.35 GB |
+| Faces (camera, optional) | YuNet detector + SFace embeddings (OpenCV) | 0.04 GB |
+
+The 9B is optional (`--planner 4b` runs on the 4B alone). Any OpenAI-compatible endpoint can replace either one.
+
 **[Watch the demo, 59 s](https://github.com/garv-seth/tachyhand/releases/download/v0.6.0/tachyhand-local-demos.mp4)**
 (every clip real time; numbers from the logs). Honest limits are below and in [BENCHMARKS.md](BENCHMARKS.md).
 
