@@ -31,6 +31,8 @@ tachyhand jarvis
 | Faces (camera, optional) | YuNet detector + SFace embeddings (OpenCV) | 0.04 GB |
 
 The 9B is optional (`--planner 4b` runs on the 4B alone). Any OpenAI-compatible endpoint can replace either one.
+Memory in use, measured on a Mac mini: **about 6 GB with the 4B alone, about 15 GB with both** (weights, context
+cache and a 1 GB prompt cache each). The 4B alone fits a 16 GB Mac.
 
 **[Watch the demo, 59 s](https://github.com/garv-seth/tachyhand/releases/download/v0.6.0/tachyhand-local-demos.mp4)**
 (every clip real time; numbers from the logs). Honest limits are below and in [BENCHMARKS.md](BENCHMARKS.md).

@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://garv-seth.github.io/tachyhand/",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "tachyhand",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "runtimeHint": "uvx",
       "transport": { "type": "stdio" },
       "packageArguments": [

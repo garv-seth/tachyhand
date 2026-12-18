@@ -38,7 +38,7 @@ class Server:
 
 SERVERS = {
     # Executor/decider: one-token choices, ~30-60 ms. 3 slots: decider, writer, speculative.
-    "fast": Server("fast", 11600, "qwen3:4b-instruct", 24576, 3, alias="qwen3-4b"),
+    "fast": Server("fast", 11600, "qwen3:4b-instruct", 24576, 3, ["-ctk", "q8_0", "-ctv", "q8_0"], alias="qwen3-4b"),
     # Planner: one short plan per command, ~0.3 s; thinking off.
     "planner": Server("planner", 11601, "qwen3.5:9b-q4_K_M", 16384, 2, ["--reasoning-budget", "0"],
                       alias="qwen3.5-9b", vision=True),   # also the eyes: reads marked screenshots
@@ -119,7 +119,9 @@ def pid_of(s: Server) -> int | None:
 
 def command(s: Server) -> list[str]:
     return [llama_server(), "--model", str(gguf_for(s.model)), "--port", str(s.port), "--host", "127.0.0.1",
-            "-c", str(s.ctx), "-np", str(s.slots), "-ngl", "99", "--flash-attn", "on", "--jinja", "--no-webui",
+            "-c", str(s.ctx), "-np", str(s.slots), "-ngl", "99", "--flash-attn", "on",
+            "--cache-ram", "1024",   # llama.cpp's default keeps up to 8 GB of prompt cache in RAM per server
+            "--jinja", "--no-webui",
             *(["--alias", s.alias] if s.alias else []), *s.extra,
             *(["--mmproj", str(mp)] if s.vision and (mp := projector_for(s.model)) else [])]
 
