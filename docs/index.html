@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tachyhand: open-source, fully local voice computer use for Mac</title>
+<meta name="description" content="Talk to your Mac and it uses your apps. Open-source alternative to OpenAI Skydive that runs entirely on the Mac: on-device speech, a local 4B model, no cloud, no API key.">
+<link rel="canonical" href="https://garv-seth.github.io/tachyhand/">
+<link rel="icon" href="media/icon.svg" type="image/svg+xml">
+<meta property="og:title" content="Tachyhand: talk to your Mac, it uses your apps">
+<meta property="og:description" content="Open-source, fully local alternative to OpenAI Skydive. 185 ms from a spoken word to a key press. No cloud, no API key.">
+<meta property="og:image" content="https://garv-seth.github.io/tachyhand/media/poster.jpg">
+<meta property="og:url" content="https://garv-seth.github.io/tachyhand/">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Tachyhand","operatingSystem":"macOS","applicationCategory":"UtilitiesApplication","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://garv-seth.github.io/tachyhand/","codeRepository":"https://github.com/garv-seth/tachyhand","author":{"@type":"Person","name":"Garv Seth","url":"https://github.com/garv-seth"},"description":"Open-source, fully local voice computer use for macOS. Talk and it operates your apps through the accessibility tree with on-device speech and a local 4B model."}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#E8ECF0; --sheet:#F6F8FA; --ink:#17203A; --muted:#58627A;
+  --speech:#2D4BF0; --act:#F2A64B; --rule:#C9D0DA;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.55 "Schibsted Grotesk",system-ui,sans-serif}
+a{color:var(--speech);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--speech);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;color:var(--ink);text-decoration:none}
+.brand img{width:30px;height:30px}
+nav a{color:var(--ink);text-decoration:none;font-weight:500;margin-left:22px}
+nav a:hover{color:var(--speech)}
+
+.hero{padding:56px 0 24px}
+h1{font-weight:800;font-size:clamp(44px,7.4vw,92px);line-height:.98;letter-spacing:-.035em;margin:0;max-width:11ch}
+.lede{font-size:21px;max-width:40ch;color:var(--muted);margin:26px 0 0}
+.cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px;align-items:center}
+.btn{display:inline-block;background:var(--ink);color:var(--sheet);padding:13px 20px;border-radius:8px;font-weight:700;text-decoration:none}
+.btn:hover{background:var(--speech)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.btn.ghost:hover{color:var(--speech);box-shadow:inset 0 0 0 2px var(--speech);background:transparent}
+
+/* the ruler: the one bold thing */
+.ruler{margin:64px 0 0;background:var(--sheet);border-radius:14px;padding:28px 28px 18px}
+.ruler-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.ruler-head h2{font-size:20px;margin:0;font-weight:700}
+.key{font-size:14px;color:var(--muted);display:flex;gap:18px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.key .s::before{background:var(--speech)} .key .a::before{background:var(--act)}
+.row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:center;padding:13px 0;border-top:1px solid var(--rule)}
+.said{font-weight:500}
+.said q{quotes:"\201C" "\201D"}
+.track{position:relative;height:30px}
+.bar{position:absolute;top:9px;height:12px;border-radius:6px}
+.bar.s{left:0;background:var(--speech);width:var(--sw)}
+.bar.a{left:calc(var(--sw) + 4px);background:var(--act);width:var(--aw)}
+.ms{font-variant-numeric:tabular-nums;position:absolute;top:2px;left:calc(var(--sw) + var(--aw) + 14px);font-weight:700;white-space:nowrap;font-size:16px}
+.ms small{font-weight:400;color:var(--muted);font-size:14px;margin-left:4px}
+.note{font-size:14px;color:var(--muted);margin:14px 0 0}
+@media (prefers-reduced-motion:no-preference){
+  .bar.s{animation:grow .9s cubic-bezier(.2,.7,.2,1) both}
+  .bar.a{animation:grow .35s cubic-bezier(.2,.7,.2,1) both;animation-delay:.95s}
+  .ms{animation:fade .3s both;animation-delay:1.25s}
+  .row:nth-child(3) .bar{animation-delay:.12s}.row:nth-child(3) .bar.a{animation-delay:1.07s}.row:nth-child(3) .ms{animation-delay:1.37s}
+  .row:nth-child(4) .bar{animation-delay:.24s}.row:nth-child(4) .bar.a{animation-delay:1.19s}.row:nth-child(4) .ms{animation-delay:1.49s}
+  .row:nth-child(5) .bar{animation-delay:.36s}.row:nth-child(5) .bar.a{animation-delay:1.31s}.row:nth-child(5) .ms{animation-delay:1.61s}
+  .row:nth-child(6) .bar{animation-delay:.48s}.row:nth-child(6) .bar.a{animation-delay:1.43s}.row:nth-child(6) .ms{animation-delay:1.73s}
+}
+@keyframes grow{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+section{padding:88px 0 0}
+h2.sec{font-size:clamp(30px,4vw,44px);letter-spacing:-.02em;line-height:1.05;margin:0 0 22px;font-weight:800;max-width:18ch}
+video{width:100%;border-radius:14px;display:block;background:var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}
+.cols h3{font-size:19px;margin:0 0 6px}
+.cols p{margin:0;color:var(--muted);max-width:34ch}
+pre{background:var(--ink);color:#E6EAF5;border-radius:12px;padding:22px 24px;font:500 16px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;margin:0}
+pre .c{color:#8C97B8}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start}
+.split p{margin:0 0 14px;max-width:46ch}
+ul.plain{padding-left:20px;margin:0;max-width:52ch}
+ul.plain li{margin:0 0 8px}
+footer{margin-top:96px;padding:28px 0 48px;border-top:1px solid var(--rule);color:var(--muted);font-size:15px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer a{color:var(--ink)}
+
+@media (max-width:760px){
+  body{font-size:17px}
+  nav a:not(.gh){display:none}
+  .row{grid-template-columns:1fr;gap:6px}
+  .cols,.split{grid-template-columns:1fr;gap:28px}
+  .ruler{padding:22px 18px 14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="./"><img src="media/icon.svg" alt="">Tachyhand</a>
+  <nav><a href="#demo">Demo</a><a href="#install">Install</a><a class="gh" href="https://github.com/garv-seth/tachyhand">GitHub</a></nav>
+</header>
+
+<main>
+<div class="hero">
+  <h1>Talk to your Mac. It uses your apps.</h1>
+  <p class="lede">An open-source, fully local alternative to OpenAI Skydive. Speech, models, vision and voice all run on your Mac. No cloud, no API key, nothing leaves the machine.</p>
+  <div class="cta">
+    <a class="btn" href="#install">Install it</a>
+    <a class="btn ghost" href="https://github.com/garv-seth/tachyhand">Read the source</a>
+  </div>
+
+  <div class="ruler" aria-label="Measured time from the end of speech to the first action">
+    <div class="ruler-head">
+      <h2>From the moment you stop talking</h2>
+      <div class="key"><span class="s">you speak</span><span class="a">it acts</span></div>
+    </div>
+    <div class="row"><div class="said"><q>Left.</q> <span style="color:var(--muted)">(2048 in Safari)</span></div>
+      <div class="track" style="--sw:6%;--aw:6%"><i class="bar s"></i><i class="bar a"></i><b class="ms">185 ms<small>key pressed</small></b></div></div>
+    <div class="row"><div class="said"><q>Calculator, compute 12 times 9</q></div>
+      <div class="track" style="--sw:22%;--aw:9.8%"><i class="bar s"></i><i class="bar a"></i><b class="ms">306 ms<small>first click</small></b></div></div>
+    <div class="row"><div class="said"><q>…stop</q></div>
+      <div class="track" style="--sw:6%;--aw:8%"><i class="bar s"></i><i class="bar a"></i><b class="ms">251 ms<small>task cancelled</small></b></div></div>
+    <div class="row"><div class="said"><q>Open TextEdit and write a haiku</q></div>
+      <div class="track" style="--sw:20%;--aw:19%"><i class="bar s"></i><i class="bar a"></i><b class="ms">595 ms<small>first words</small></b></div></div>
+    <div class="row"><div class="said"><q>Show me how to turn on dark mode</q></div>
+      <div class="track" style="--sw:20%;--aw:45%"><i class="bar s"></i><i class="bar a"></i><b class="ms">1400 ms<small>shown</small></b></div></div>
+    <p class="note">Amber length is to scale. Timed on a Mac mini (M5 Pro) from the logs, with speech streamed in real time. Model-decided clicks average 78 ms. <a href="https://github.com/garv-seth/tachyhand/blob/main/BENCHMARKS.md">Rerun the benchmarks yourself.</a></p>
+  </div>
+</div>
+
+<section id="demo">
+  <h2 class="sec">It wins 2048 by voice, then draws your diagram while you explain it</h2>
+  <video controls preload="none" poster="media/poster.jpg" playsinline>
+    <source src="media/demo.mp4" type="video/mp4">
+  </video>
+  <p class="note">59 seconds, every clip in real time.</p>
+</section>
+
+<section>
+  <h2 class="sec">Why it's fast</h2>
+  <div class="cols">
+    <div><h3>It reads, it doesn't watch</h3><p>Apps already describe their buttons to the accessibility tree. Tachyhand reads that instead of sending screenshots to a model.</p></div>
+    <div><h3>One token per decision</h3><p>Each on-screen control gets a short handle, so a 4B model on llama.cpp picks the next action with about one token.</p></div>
+    <div><h3>Vision only when needed</h3><p>A local 9B vision model steps in for apps with no labels, for the camera, and for drawing diagrams.</p></div>
+  </div>
+</section>
+
+<section class="split" id="install">
+  <div>
+    <h2 class="sec">Install</h2>
+    <p>Needs an Apple Silicon Mac. Setup downloads the local models and walks you through the macOS permissions.</p>
+    <p>Any MCP client can use it too: Claude Code, Codex or Cursor get a <code>do</code> tool that operates your Mac apps.</p>
+  </div>
+  <pre><span class="c"># install</span>
+pip install 'tachyhand[voice,camera]'
+tachyhand setup --voice --camera
+
+<span class="c"># talk to it</span>
+tachyhand jarvis
+
+<span class="c"># or let your agent drive it</span>
+claude mcp add tachyhand -- tachyhand mcp</pre>
+</section>
+
+<section class="split">
+  <div>
+    <h2 class="sec">What it can do today</h2>
+    <ul class="plain">
+      <li>Play arrow-key games and operate apps by voice, mid-sentence.</li>
+      <li>Draw architecture diagrams in Excalidraw from a spoken explanation.</li>
+      <li>Tag people on camera by name. Faces stay on the Mac and the vision model only sees them blurred.</li>
+      <li>Answer “show me how” by ringing the right control, without clicking anything.</li>
+      <li>Hear “stop” and cancel what it's doing.</li>
+    </ul>
+  </div>
+  <div>
+    <h2 class="sec">Not there yet</h2>
+    <ul class="plain">
+      <li>macOS only.</li>
+      <li>Pro creative apps with few accessible controls, like Photoshop, are weak.</li>
+      <li>It's young. If an app or task fails, <a href="https://github.com/garv-seth/tachyhand/issues">open an issue</a> and it gets fixed.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <span>Tachyhand is Apache-2.0, built by <a href="https://github.com/garv-seth">Garv Seth</a>.</span>
+  <span><a href="https://github.com/garv-seth/tachyhand">GitHub</a> · <a href="https://pypi.org/project/tachyhand/">PyPI</a> · <a href="https://github.com/garv-seth/tachyhand/blob/main/docs/VS-SKYDIVE.md">Compared with Skydive</a></span>
+</footer>
+</div>
+</body>
+</html>
