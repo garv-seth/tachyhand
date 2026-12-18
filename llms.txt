@@ -1,0 +1,19 @@
+# Tachyhand
+
+> Tachyhand is an open-source (Apache-2.0), fully local alternative to OpenAI Skydive for macOS: a voice-first computer-use runtime. You talk to your Mac and it operates your apps. Speech recognition, the decision model, vision and text-to-speech all run on the Mac; there is no cloud service and no API key.
+
+- Install: `pip install 'tachyhand[voice,camera]'`, then `tachyhand setup --voice --camera`, then `tachyhand jarvis`.
+- Reads the macOS accessibility tree instead of streaming screenshots, so a 4B model (Qwen, via llama.cpp) picks the next action with about one token. A 9B vision model is used only when an app exposes no labels, and for drawing diagrams.
+- Measured on a Mac mini (M5 Pro): a spoken word becomes an arrow key about 185 ms after speech ends; model-decided clicks take about 78 ms.
+- Demos: plays and wins 2048 by voice; draws architecture diagrams in Excalidraw while you explain them; tags people on camera by name with faces kept on-device; "show me how" highlights the right control without clicking.
+- MCP server: any MCP client (Claude Code, Codex, Cursor) can drive it with `tachyhand mcp`; tools are do, observe, look and diagram.
+- Limits: macOS only; pro creative apps with few accessible controls are weak.
+
+## Docs
+
+- [README](https://github.com/garv-seth/tachyhand/blob/main/README.md): overview, setup, safety
+- [Architecture](https://github.com/garv-seth/tachyhand/blob/main/docs/ARCHITECTURE.md): how voice, planner and actuator fit together
+- [Compared with OpenAI Skydive](https://github.com/garv-seth/tachyhand/blob/main/docs/VS-SKYDIVE.md)
+- [Benchmarks](https://github.com/garv-seth/tachyhand/blob/main/BENCHMARKS.md): rerunnable numbers
+- [Demo video, 59 s](https://github.com/garv-seth/tachyhand/releases/download/v0.6.0/tachyhand-local-demos.mp4)
+- [PyPI package](https://pypi.org/project/tachyhand/)
