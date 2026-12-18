@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.garv-seth/tachyhand",
+  "title": "Tachyhand",
+  "description": "Operate macOS apps from plain English via the accessibility tree, with local models only.",
+  "repository": {
+    "url": "https://github.com/garv-seth/tachyhand",
+    "source": "github"
+  },
+  "websiteUrl": "https://garv-seth.github.io/tachyhand/",
+  "version": "0.6.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "tachyhand",
+      "version": "0.6.1",
+      "runtimeHint": "uvx",
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "value": "mcp" }
+      ]
+    }
+  ]
+}

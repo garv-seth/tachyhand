@@ -1,4 +1,5 @@
 # Tachyhand
+<!-- mcp-name: io.github.garv-seth/tachyhand -->
 
 **The open-source, fully local alternative to OpenAI Skydive.** Talk to your Mac and it uses your apps.
 Speech, models, vision and voice all run on the Mac: no cloud, no API key, nothing leaves the machine.

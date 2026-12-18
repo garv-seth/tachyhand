@@ -1,6 +1,6 @@
 [project]
 name = "tachyhand"
-version = "0.6.0"
+version = "0.6.1"
 description = "Talk to your Mac and watch it act: local, voice-first, low-latency computer use for macOS"
 readme = "README.md"
 requires-python = ">=3.11"
