@@ -350,7 +350,9 @@ class Agent:
         self.writer_url, self.writer_model = writer_url or planner_url, writer_model or planner_model
         # The planner's model also maps a whole request onto one control when planning stalls ("trash it" -> Delete):
         # better with meaning than the fast 4B, and only used on that fallback path.
-        self.strong = Decider(planner_url.removesuffix("/chat/completions"), planner_model, "llama") \
+        # Thinking off: the 9B's template otherwise opens a reasoning block and a one-token answer can't fit.
+        self.strong = Decider(planner_url.removesuffix("/chat/completions"), planner_model, "llama",
+                              {"chat_template_kwargs": {"enable_thinking": False}}) \
             if planner_url != fast.base_url else None
         self.policy = policy or Policy()
         self.speak, self.max_plans = speak, max_plans

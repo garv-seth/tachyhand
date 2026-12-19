@@ -3,6 +3,7 @@
 Each utterance is routed before the agent sees it:
   "show me how to…", "where is…", "how do I…"  → point at it on screen (guide.show), nothing clicked
   "draw…", "diagram…"                          → Excalidraw (canvas.diagram)
+  "on my phone, …"                             → the connected Android phone (phone.agent)
   anything else                                → the agent (do it: apps, web, answers)
 Camera mode ("this is Sam", "who's here") runs as `tachyhand camera`, which owns the camera.
 """
@@ -15,6 +16,8 @@ from .agent import AgentResult
 from .types import now_ns
 
 SHOW = re.compile(r"^\s*(?:(?:hey|ok(?:ay)?|so)[, ]+)?(show me|where(?:'s| is| do i| can i)|how do i|how can i|point (?:at|to))\b", re.I)
+PHONE = re.compile(r"^\s*(?:(?:hey|ok(?:ay)?|so)[, ]+)?(?:on|in|with|using|from) (?:my|the) "
+                   r"(?:phone|android|fold|galaxy)\b[,:]?\s*", re.I)
 DRAW = re.compile(r"^\s*(?:(?:hey|ok(?:ay)?|so)[, ]+)?(draw|diagram|sketch)\b", re.I)
 APPS = {"keynote": "com.apple.Keynote", "numbers": "com.apple.Numbers", "pages": "com.apple.Pages",
         "safari": "com.apple.Safari", "textedit": "com.apple.TextEdit", "garageband": "com.apple.garageband10",
@@ -49,6 +52,7 @@ class Jarvis:
         self.agent, self.d = agent, d
         self.url, self.model = planner_url, planner_model
         self.diagram = None
+        self.phone = None              # PhoneAgent, connected on the first "on my phone, …"
 
     def __getattr__(self, k):          # current, speak, … come from the agent
         return getattr(self.agent, k)
@@ -57,6 +61,21 @@ class Jarvis:
         await self.agent.say(text)
 
     async def run(self, text: str) -> AgentResult:
+        if PHONE.search(text):
+            goal = PHONE.sub("", text, count=1).strip(" ,.")
+            r = AgentResult(goal=goal, t_start_ns=now_ns())
+            if self.phone is None:
+                try:
+                    import asyncio
+                    from .phone.agent import PhoneAgent
+                    from .phone.android import Phone
+                    ph = await asyncio.to_thread(Phone)
+                    self.phone = PhoneAgent(ph, self.agent.fast, self.url, self.model)
+                except Exception as e:
+                    r.status, r.summary, r.detail = "failed", "No phone is connected.", str(e)
+                    r.t_end_ns = now_ns()
+                    return r
+            return await self.phone.run(goal)
         if SHOW.search(text):
             from .guide import show
             bundle = app_in(text) or frontmost_bundle()

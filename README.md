@@ -19,6 +19,7 @@ tachyhand jarvis
 - **Knows who's who on camera:** "this is Sam" → name tag. Faces stay on the Mac; the vision model only sees them blurred.
 - **"Show me how…"** rings the right button in any app, and clicks nothing.
 - **Any MCP client** (Claude Code, Codex, Cursor) can drive it: `claude mcp add tachyhand -- tachyhand mcp`.
+- **Android phones too (experimental):** "on my phone, turn on dark mode", over ADB with the same local models. No root, no Play Store app. [docs/PHONE.md](docs/PHONE.md)
 
 **The models**, all local, all downloaded by `tachyhand setup`:
 

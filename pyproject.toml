@@ -35,6 +35,9 @@ voice = [
 camera = [
     "opencv-python>=5.1.0.95",
 ]
+phone = [
+    "uiautomator2>=3.14",
+]
 
 [dependency-groups]
 dev = ["pytest>=8"]

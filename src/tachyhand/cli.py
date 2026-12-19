@@ -282,6 +282,11 @@ def _agent(d, args):
                  writer_url=args.fast_url, writer_model=args.fast_model, speak=args.speak, deep=deep)
 
 
+async def cmd_phone(args) -> int:
+    from .phone.cli import run
+    return await run(args)
+
+
 async def cmd_do(args) -> int:
     from .drivers.worker import WorkerDriver
     async with WorkerDriver(backend="ax") as d:
@@ -668,8 +673,10 @@ def main(argv=None) -> int:
     so.add_argument("--fast-url", default=FAST); so.add_argument("--fast-model", default="qwen3-4b")
     pe = sub.add_parser("people", help="the local face book: list, --forget NAME, --forget-all")
     pe.add_argument("--forget"); pe.add_argument("--forget-all", action="store_true")
+    from .phone.cli import add_parser as _phone_parser
+    _phone_parser(sub, FAST)
     args = p.parse_args(argv)
-    fn = {"jarvis": cmd_jarvis, "show": cmd_show, "camera": cmd_camera, "people": cmd_people, "play-2048": cmd_play_2048, "diagram": cmd_diagram, "doctor": cmd_doctor, "observe": cmd_observe, "demo": cmd_demo,
+    fn = {"phone": cmd_phone, "jarvis": cmd_jarvis, "show": cmd_show, "camera": cmd_camera, "people": cmd_people, "play-2048": cmd_play_2048, "diagram": cmd_diagram, "doctor": cmd_doctor, "observe": cmd_observe, "demo": cmd_demo,
           "stale-demo": cmd_stale_demo, "benchmark": cmd_benchmark,
           "reaction": cmd_reaction, "tapping": cmd_tapping, "textedit": cmd_textedit,
           "do": cmd_do, "listen": cmd_listen,

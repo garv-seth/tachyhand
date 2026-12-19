@@ -2,7 +2,7 @@
 
     claude mcp add tachyhand -- tachyhand mcp
 
-Tools: do (a plain-English command), observe (an app's controls), look (a screenshot of an app's window).
+Tools: do (a plain-English command), phone (the same on a connected Android phone), observe (an app's controls), look (a screenshot of an app's window).
 The same rules apply as for voice: allowlisted apps only, and consequential actions (send, delete, buy, close…)
 are never taken; they come back as needs_review for a person to do. No dependencies: JSON-RPC 2.0 over stdio,
 one message per line.
@@ -24,6 +24,12 @@ TOOLS = [
                     "write the result in TextEdit'. Returns status (done | needs_review | failed), the answer or "
                     "result, and the steps taken. Consequential actions (send, delete, buy, close, quit…) are never "
                     "taken: they return needs_review for the user to do.",
+     "inputSchema": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]}},
+    {"name": "phone",
+     "description": "Carry out a plain-English command on the user's connected Android phone (over ADB, with the "
+                    "same local models), e.g. 'turn on dark mode', 'search YouTube for lofi beats', 'what's my "
+                    "battery level'. Returns status (done | needs_review | failed), the result, and the steps. "
+                    "Sending, buying, deleting and signing in are never done: they return needs_review.",
      "inputSchema": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]}},
     {"name": "observe",
      "description": "List the controls an app currently offers (from the accessibility tree): id, operation, role, "
@@ -89,6 +95,27 @@ class Server:
             self.agent = Agent(self.d, Decider(self.fast_url, self.fast_model), purl, pmodel,
                                writer_url=self.fast_url, writer_model=self.fast_model)
 
+    async def _phone(self, command: str) -> dict:
+        try:
+            if getattr(self, "phone_agent", None) is None:
+                from .cli import planner_for
+                from .models.decide import Decider
+                from .phone.agent import PhoneAgent
+                from .phone.android import Phone
+                ph = await asyncio.to_thread(Phone)
+                purl, pmodel = planner_for(self.planner, self.fast_url, self.fast_model)
+                self.phone_agent = PhoneAgent(ph, Decider(self.fast_url, self.fast_model), purl, pmodel)
+            r = await self.phone_agent.run(command)
+        except Exception as e:
+            self.phone_agent = None
+            return {"content": [{"type": "text", "text": json.dumps(
+                {"status": "no_phone", "result": f"No Android phone is reachable ({e}). The user can connect one "
+                                                 "with: tachyhand phone setup"})}], "isError": True}
+        out = {"status": r.status, "result": r.summary, "detail": r.detail, "app": r.app,
+               "steps": [{"step": s.step, "target": s.target, "how": s.how} for s in r.steps], "timing": r.timing()}
+        return {"content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}],
+                "isError": r.status == "failed"}
+
     @staticmethod
     def _bundle(app: str) -> str:
         from .agent import APPS
@@ -110,6 +137,8 @@ class Server:
                 return await self._call(name, args)
 
     async def _call(self, name: str, args: dict) -> dict:
+            if name == "phone":                # the phone needs neither the Mac's screen nor its host app
+                return await self._phone(str(args.get("command", "")))
             if name in ("do", "diagram", "look") and screen_locked():
                 return {"content": [{"type": "text", "text": json.dumps(
                     {"status": "locked", "result": "The Mac's screen is locked, so no app can be used. "

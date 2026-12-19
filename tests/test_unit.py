@@ -391,5 +391,5 @@ def test_mcp_protocol():
     assert init["result"]["serverInfo"]["name"] == "tachyhand" and "tools" in init["result"]["capabilities"]
     assert run({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
     names = [t["name"] for t in run({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]]
-    assert names == ["do", "observe", "diagram", "look"]
+    assert names == ["do", "phone", "observe", "diagram", "look"]
     assert run({"jsonrpc": "2.0", "id": 3, "method": "nope"})["error"]["code"] == -32601
